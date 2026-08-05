@@ -152,7 +152,7 @@ const ActiveRentals: React.FC = () => {
         </div>
       ) : (
         <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-slate-800 text-slate-500">
-          <p>No active rentals found.</p>
+          <p>No active rentals found</p>
         </div>
       )}
 
