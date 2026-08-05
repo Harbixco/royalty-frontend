@@ -1,0 +1,111 @@
+import React, { useState, FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import API from "../utils/api";
+import { BatteryCharging, Lock, User } from "lucide-react";
+
+const Login: React.FC = () => {
+  const [username, setUsername] = useState<string>("");
+  const [password, setPassword] = useState<string>("");
+  const [error, setError] = useState<string>("");
+  const [loading, setLoading] = useState<boolean>(false);
+
+  const { login } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogin = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+
+    try {
+      // API instance handles baseURL and POST request logic
+      const { data } = await API.post("/auth/login", {
+        username,
+        password,
+      });
+
+      login(data.token);
+      navigate("/active");
+    } catch (err: unknown) {
+      // Axios error handling
+      const errorMessage =
+        typeof err === "object" && err !== null && "response" in err
+          ? (err as { response: { data?: { message?: string } } }).response
+              ?.data?.message
+          : undefined;
+
+      setError(
+        errorMessage || "Something went wrong connecting to the backend.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 p-4">
+      <div className="w-full max-w-md rounded-2xl border border-slate-100 bg-white p-8 shadow-xl">
+        <div className="mb-8 flex flex-col items-center">
+          <div className="mb-3 rounded-xl bg-emerald-500 p-3 shadow-lg shadow-emerald-500/20">
+            <BatteryCharging className="size-8 text-white" />
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900">Admin Dashboard</h1>
+          <p className="text-sm text-slate-500">Power Bank Rental Management</p>
+        </div>
+
+        {error && (
+          <div className="mb-6 rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-600">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleLogin} className="space-y-5">
+          <div>
+            <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Username
+            </label>
+            <div className="relative">
+              <User className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                required
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 py-3 pl-10 pr-4 text-sm transition-all focus:border-emerald-500 focus:outline-none"
+                placeholder="Enter admin username"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Password
+            </label>
+            <div className="relative">
+              <Lock className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 py-3 pl-10 pr-4 text-sm transition-all focus:border-emerald-500 focus:outline-none"
+                placeholder="••••••••"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-lg bg-slate-900 p-3 font-medium text-white transition-all hover:bg-slate-800 disabled:bg-slate-400"
+          >
+            {loading ? "Authenticating..." : "Sign In"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+export default Login;
