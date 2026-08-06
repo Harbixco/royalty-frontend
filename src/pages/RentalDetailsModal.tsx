@@ -130,8 +130,17 @@ const RentalDetailsModal: React.FC<Props> = ({
   );
   const sigPadRef = useRef<SignatureCanvas | null>(null);
 
+  // An empty power bank number is valid (e.g. a PENDING customer who hasn't
+  // been assigned one yet, or an admin editing profile details only). Only
+  // flag it as invalid when a value is actually entered and out of range.
+  const hasPowerBankValue =
+    (formData.powerBankNumber || "").toString().trim() !== "";
   const powerBankNumberVal = parseInt(formData.powerBankNumber || "0");
-  const isPowerBankInvalid = powerBankNumberVal < 1 || powerBankNumberVal > 200;
+  const isPowerBankInvalid =
+    hasPowerBankValue && (powerBankNumberVal < 1 || powerBankNumberVal > 200);
+  // In the "Assign Power Bank" flow a value is mandatory.
+  const isPowerBankRequiredInvalid = !hasPowerBankValue || isPowerBankInvalid;
+
   const isStaffInvalid =
     !formData.staffAssigned || formData.staffAssigned.trim() === "";
 
@@ -362,11 +371,12 @@ const RentalDetailsModal: React.FC<Props> = ({
                       alert("Please select a staff member!");
                       return;
                     }
-                    if (isPowerBankInvalid) {
+                    if (isPowerBankRequiredInvalid) {
                       alert("Power Bank number must be between 1 and 200.");
                       return;
                     }
                     if (isNumberTaken) {
+
                       alert(
                         "This Power Bank is already assigned to an active rental!",
                       );
@@ -392,8 +402,9 @@ const RentalDetailsModal: React.FC<Props> = ({
                   }}
                   className="flex-1 rounded-lg bg-emerald-600 py-2.5 font-bold hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
                   disabled={
-                    isStaffInvalid || isPowerBankInvalid || isNumberTaken
+                    isStaffInvalid || isPowerBankRequiredInvalid || isNumberTaken
                   }
+
                 >
                   Save & Update
                 </button>
