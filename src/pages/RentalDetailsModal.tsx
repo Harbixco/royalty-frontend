@@ -717,7 +717,8 @@ const RentalDetailsModal: React.FC<Props> = ({
         {!isEditing && !isEditingProfile && (
           <div className="mt-6 flex flex-col gap-3">
             {(rental.status === "ACTIVE" || 
-              rental.status === "PENDING" || 
+              rental.status === "PENDING" ||
+              rental.status === "RETURNED" || 
               rental.status === "EXPIRED") && (
               <button
                 onClick={() => setIsEditingProfile(true)}
