@@ -5,6 +5,7 @@ import RentalDetailsModal from "./RentalDetailsModal";
 import { ConfirmationModal } from "./ConfirmationModal";
 import FlaggedOverlay from "./FlaggedOverlay";
 import { AlertCircle } from "lucide-react";
+import CustomerAvatar from "../components/CustomerAvatar";
 
 const ExpiredRentals: React.FC = () => {
   const [rentals, setRentals] = useState<Rental[]>([]);
@@ -160,9 +161,14 @@ const ExpiredRentals: React.FC = () => {
               className="group flex w-full items-center justify-between rounded-2xl border border-red-100 bg-white p-5 text-left transition-all hover:border-red-500 hover:shadow-md"
             >
               <button
-                className="flex w-full items-center gap-2 text-left"
+                className="flex w-full items-center gap-3 text-left"
                 onClick={() => setSelectedRental(r)}
               >
+                <CustomerAvatar
+                  src={r.customerPicture}
+                  name={r.customerName}
+                  sizeClassName="size-10"
+                />
                 <p className="font-bold text-slate-800 group-hover:text-red-700">
                   {r.customerName}
                 </p>

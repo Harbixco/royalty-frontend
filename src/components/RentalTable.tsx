@@ -1,5 +1,6 @@
 import React from "react";
 import { Rental } from "../types/rental";
+import CustomerAvatar from "./CustomerAvatar";
 
 interface RentalTableProps {
   rentals: Rental[];
@@ -50,10 +51,10 @@ const RentalTable: React.FC<RentalTableProps> = ({
                 onClick={() => onSelectRental(rental)}
               >
                 <td className="flex items-center gap-3 p-4">
-                  <img
-                    src={rental.customerPicture || "/default-avatar.png"}
-                    alt={rental.customerName}
-                    className="size-10 rounded-full border border-slate-200 bg-slate-100 object-cover"
+                  <CustomerAvatar
+                    src={rental.customerPicture}
+                    name={rental.customerName}
+                    sizeClassName="size-10"
                   />
                   <span className="font-medium text-slate-900">
                     {rental.customerName}

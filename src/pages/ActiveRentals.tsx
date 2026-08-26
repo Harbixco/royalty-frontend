@@ -5,6 +5,7 @@ import { Rental } from "../types/rental";
 import { BatteryCharging, RefreshCw, Search, AlertCircle } from "lucide-react";
 import RentalDetailsModal, { ReactivateData } from "./RentalDetailsModal";
 import { ConfirmationModal } from "./ConfirmationModal";
+import CustomerAvatar from "../components/CustomerAvatar";
 
 const ActiveRentals: React.FC = () => {
   const { token } = useAuth();
@@ -121,18 +122,27 @@ const ActiveRentals: React.FC = () => {
               <div className="absolute right-3 top-3 text-[10px] font-bold text-slate-600">
                 {index + 1}
               </div>
-              <h3
-                className="cursor-pointer font-bold text-emerald-400 hover:underline"
-                onClick={() => setSelectedRental(rental)}
-              >
-                {rental.customerName}
-              </h3>
-              <p className="mt-1 text-xs text-slate-400">
-                Power Number:{" "}
-                <span className="text-slate-200">
-                  {rental.powerBankNumber || "N/A"}
-                </span>
-              </p>
+              <div className="flex items-center gap-3">
+                <CustomerAvatar
+                  src={rental.customerPicture}
+                  name={rental.customerName}
+                  sizeClassName="size-10"
+                />
+                <div>
+                  <h3
+                    className="cursor-pointer font-bold text-emerald-400 hover:underline"
+                    onClick={() => setSelectedRental(rental)}
+                  >
+                    {rental.customerName}
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Power Number:{" "}
+                    <span className="text-slate-200">
+                      {rental.powerBankNumber || "N/A"}
+                    </span>
+                  </p>
+                </div>
+              </div>
               <button
                 disabled={processingId === rental._id}
                 onClick={() =>

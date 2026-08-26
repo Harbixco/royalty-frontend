@@ -1,10 +1,11 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useMemo } from "react";
 import SignatureCanvas from "react-signature-canvas";
 import { Rental } from "../types/rental";
 import FlaggedOverlay from "./FlaggedOverlay";
 import FlagReasonSelector from "./FlagReasonSelector";
 import { getWhatsAppLink } from "../utils/formatters";
 import CustomerHistoryModal from "./CustomerHistoryModal";
+import CustomerAvatar from "../components/CustomerAvatar";
 
 export type ReactivateData = Pick<
   Rental,
@@ -129,6 +130,33 @@ const RentalDetailsModal: React.FC<Props> = ({
     null,
   );
   const sigPadRef = useRef<SignatureCanvas | null>(null);
+
+  // Cross-record fallback for picture and signature matching customer phone
+  const bestCustomerPicture = useMemo(() => {
+    if (rental.customerPicture && rental.customerPicture.startsWith("http")) {
+      return rental.customerPicture;
+    }
+    const match = allRentals.find(
+      (r) =>
+        (r.phoneNumber || "").toString().trim() === (rental.phoneNumber || "").toString().trim() &&
+        r.customerPicture &&
+        r.customerPicture.startsWith("http"),
+    );
+    return match?.customerPicture || rental.customerPicture || "";
+  }, [rental, allRentals]);
+
+  const bestSignature = useMemo(() => {
+    if (rental.signature && rental.signature.startsWith("http")) {
+      return rental.signature;
+    }
+    const match = allRentals.find(
+      (r) =>
+        (r.phoneNumber || "").toString().trim() === (rental.phoneNumber || "").toString().trim() &&
+        r.signature &&
+        r.signature.startsWith("http"),
+    );
+    return match?.signature || rental.signature || "";
+  }, [rental, allRentals]);
 
   // An empty power bank number is valid (e.g. a PENDING customer who hasn't
   // been assigned one yet, or an admin editing profile details only). Only
@@ -425,18 +453,25 @@ const RentalDetailsModal: React.FC<Props> = ({
                   <label className="ml-1 text-[10px] font-bold uppercase tracking-wider text-emerald-500">
                     Customer Picture
                   </label>
-                  <div className="relative h-32 overflow-hidden rounded-lg border border-slate-700 bg-slate-800">
-                    <img
-                      src={
-                        customerPicPreview ||
-                        (typeof formData.customerPicture === "string" &&
-                        isValidUrl(formData.customerPicture)
-                          ? formData.customerPicture
-                          : FALLBACK_SRC)
-                      }
-                      className="size-full object-contain"
-                      alt="Customer Preview"
-                    />
+                  <div className="relative flex h-32 items-center justify-center overflow-hidden rounded-lg border border-slate-700 bg-slate-800">
+                    {customerPicPreview ? (
+                      <img
+                        src={customerPicPreview}
+                        className="size-full object-contain"
+                        alt="Customer Preview"
+                      />
+                    ) : (
+                      <CustomerAvatar
+                        src={
+                          typeof formData.customerPicture === "string"
+                            ? formData.customerPicture
+                            : undefined
+                        }
+                        fallbackPicture={bestCustomerPicture}
+                        name={rental.customerName}
+                        sizeClassName="size-full text-3xl font-black rounded-lg"
+                      />
+                    )}
                   </div>
                   <input
                     type="file"
@@ -590,26 +625,26 @@ const RentalDetailsModal: React.FC<Props> = ({
           ) : (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
-                <div className="h-32 overflow-hidden rounded-lg bg-slate-800">
-                  <img
-                    src={
-                      isValidUrl(rental.customerPicture)
-                        ? rental.customerPicture
-                        : FALLBACK_SRC
-                    }
-                    className="size-full object-contain"
-                    alt="Customer"
+                <div className="flex h-32 items-center justify-center overflow-hidden rounded-lg bg-slate-800">
+                  <CustomerAvatar
+                    src={rental.customerPicture}
+                    fallbackPicture={bestCustomerPicture}
+                    name={rental.customerName}
+                    sizeClassName="size-full text-3xl font-black rounded-lg"
                   />
                 </div>
-                <div className="h-32 overflow-hidden rounded-lg border border-slate-700 bg-white">
+                <div className="flex h-32 items-center justify-center overflow-hidden rounded-lg border border-slate-700 bg-white">
                   <img
                     src={
-                      isValidUrl(rental.signature)
-                        ? rental.signature
+                      isValidUrl(bestSignature)
+                        ? bestSignature
                         : FALLBACK_SRC
                     }
                     className="size-full object-contain"
                     alt="Signature"
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).src = FALLBACK_SRC;
+                    }}
                   />
                 </div>
               </div>

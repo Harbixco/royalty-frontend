@@ -4,6 +4,7 @@ import { Search, Edit2 } from "lucide-react";
 import API from "../utils/api";
 import toast, { Toaster } from "react-hot-toast";
 import RentalDetailsModal from "./RentalDetailsModal";
+import CustomerAvatar from "../components/CustomerAvatar";
 
 const EditProfile: React.FC = () => {
   const [query, setQuery] = useState<string>("");
@@ -98,13 +99,11 @@ const EditProfile: React.FC = () => {
               key={r._id}
               className="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 transition-all"
             >
-              <div className="flex size-12 items-center justify-center overflow-hidden rounded-full bg-emerald-100">
-                <img
-                  src={r.customerPicture}
-                  alt={r.customerName}
-                  className="size-full object-cover"
-                />
-              </div>
+              <CustomerAvatar
+                src={r.customerPicture}
+                name={r.customerName}
+                sizeClassName="size-12"
+              />
               <div className="flex flex-1 items-center justify-between">
                 <p className="font-bold text-slate-900">{r.customerName}</p>
                 <button

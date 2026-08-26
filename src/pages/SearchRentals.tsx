@@ -5,6 +5,7 @@ import RentalDetailsModal, { ReactivateData } from "./RentalDetailsModal";
 import API from "../utils/api";
 import toast, { Toaster } from "react-hot-toast";
 import FlaggedOverlay from "./FlaggedOverlay";
+import CustomerAvatar from "../components/CustomerAvatar";
 
 const SearchRentals: React.FC = () => {
   const [query, setQuery] = useState<string>("");
@@ -37,6 +38,15 @@ const SearchRentals: React.FC = () => {
         RETURNED: 0,
       };
 
+      // Map working picture URL by phone number
+      const workingPicsMap = new Map<string, string>();
+      sortedData.forEach((rental: Rental) => {
+        const phoneKey = (rental.phoneNumber || "").toString().trim();
+        if (rental.customerPicture && rental.customerPicture.startsWith("http")) {
+          workingPicsMap.set(phoneKey, rental.customerPicture);
+        }
+      });
+
       const uniqueProfilesMap = new Map();
 
       sortedData.forEach((rental: Rental) => {
@@ -49,7 +59,15 @@ const SearchRentals: React.FC = () => {
           : -1;
 
         if (currentPriority > existingPriority) {
-          uniqueProfilesMap.set(phoneKey, rental);
+          const resolvedPic =
+            rental.customerPicture && rental.customerPicture.startsWith("http")
+              ? rental.customerPicture
+              : workingPicsMap.get(phoneKey) || rental.customerPicture;
+
+          uniqueProfilesMap.set(phoneKey, {
+            ...rental,
+            customerPicture: resolvedPic,
+          });
         }
       });
 
@@ -264,17 +282,11 @@ const SearchRentals: React.FC = () => {
                   {index + 1}.
                 </span>
 
-                <div
-                  className={`flex items-center justify-center overflow-hidden rounded-full ${
-                    (r.status as string) === "PENDING"
-                      ? "bg-amber-200"
-                      : "bg-emerald-100"
-                  }`}
-                >
-                  <img
+                <div className="flex items-center justify-center overflow-hidden rounded-full">
+                  <CustomerAvatar
                     src={r.customerPicture}
-                    alt={r.customerName}
-                    className="size-12 rounded-full object-cover"
+                    name={r.customerName}
+                    sizeClassName="size-12"
                   />
                 </div>
 
