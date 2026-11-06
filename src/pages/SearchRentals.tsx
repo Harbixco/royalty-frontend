@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Rental } from "../types/rental";
-import { Search, Trash2 } from "lucide-react";
+import { Search, Trash2, Loader2 } from "lucide-react";
 import RentalDetailsModal, { ReactivateData } from "./RentalDetailsModal";
 import API from "../utils/api";
 import toast, { Toaster } from "react-hot-toast";
@@ -19,7 +19,7 @@ const SearchRentals: React.FC = () => {
   const [rentalToDelete, setRentalToDelete] = useState<Rental | null>(null);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
 
-  const fetchAll = async () => {
+  const fetchAll = async (activeQuery?: string) => {
     setLoading(true);
     try {
       const { data } = await API.get("/rentals/all");
@@ -76,7 +76,28 @@ const SearchRentals: React.FC = () => {
       );
 
       setRentals(uniqueRentals);
-      setFiltered(uniqueRentals);
+
+      const currentTerm = activeQuery !== undefined ? activeQuery : query;
+      if (currentTerm && currentTerm.trim()) {
+        const lower = currentTerm.toLowerCase();
+        setFiltered(
+          uniqueRentals.filter((r) => {
+            const name = r.customerName?.toLowerCase() || "";
+            const phone = r.phoneNumber?.toString() || "";
+            const calling = r.callingNumber?.toString() || "";
+            const powerBank = r.powerBankNumber?.toLowerCase() || "";
+
+            return (
+              name.includes(lower) ||
+              phone.includes(lower) ||
+              calling.includes(lower) ||
+              powerBank.includes(lower)
+            );
+          }),
+        );
+      } else {
+        setFiltered(uniqueRentals);
+      }
     } catch (err) {
       console.error("Failed to load records:", err);
       toast.error("Failed to load client directory");
@@ -91,7 +112,7 @@ const SearchRentals: React.FC = () => {
 
   const handleSearch = (searchStr: string) => {
     setQuery(searchStr);
-    const lower = searchStr.toLowerCase();
+    const lower = searchStr.toLowerCase().trim();
 
     const results = !lower
       ? rentals
@@ -121,14 +142,12 @@ const SearchRentals: React.FC = () => {
       staffAssigned: updatedData.staffAssigned,
     };
 
-    console.log("DEBUG: Sending to Backend:", payload);
-
     try {
       await API.post("/rentals/reactivate", payload);
 
       toast.success("Record updated successfully!");
       setSelectedRental(null);
-      fetchAll();
+      await fetchAll(query);
     } catch (err: unknown) {
       const isObject = (value: unknown): value is Record<string, unknown> =>
         typeof value === "object" && value !== null;
@@ -163,7 +182,7 @@ const SearchRentals: React.FC = () => {
 
       toast.success("Profile updated successfully!");
       setSelectedRental(null);
-      fetchAll();
+      await fetchAll(query);
     } catch (err: unknown) {
       const isObject = (value: unknown): value is Record<string, unknown> =>
         typeof value === "object" && value !== null;
@@ -197,7 +216,7 @@ const SearchRentals: React.FC = () => {
         amount: data?.amount || 0,
       });
 
-      await fetchAll();
+      await fetchAll(query);
       setSelectedRental(null);
       toast.success("Status updated successfully");
     } catch (err) {
@@ -211,14 +230,50 @@ const SearchRentals: React.FC = () => {
     if (!rentalToDelete) return;
 
     setIsDeleting(true);
+    const target = rentalToDelete;
+
     try {
-      await API.delete(`/rentals/${rentalToDelete._id}`);
+      await API.delete(`/rentals/${target._id}`);
       toast.success("Record deleted successfully");
+
+      // Optimistically remove from state for instant response
+      setRentals((prev) =>
+        prev.filter(
+          (r) =>
+            r._id !== target._id &&
+            r.phoneNumber !== target.phoneNumber,
+        ),
+      );
+      setFiltered((prev) =>
+        prev.filter(
+          (r) =>
+            r._id !== target._id &&
+            r.phoneNumber !== target.phoneNumber,
+        ),
+      );
+
       setRentalToDelete(null);
-      fetchAll();
-    } catch (err) {
+      // Refresh database records while keeping search query active
+      await fetchAll(query);
+    } catch (err: unknown) {
       console.error("Failed to delete record:", err);
-      toast.error("Failed to delete record");
+      const isObject = (value: unknown): value is Record<string, unknown> =>
+        typeof value === "object" && value !== null;
+
+      const response =
+        isObject(err) && "response" in err
+          ? (err as { response?: unknown }).response
+          : undefined;
+      const data =
+        isObject(response) && "data" in response
+          ? (response as { data?: unknown }).data
+          : undefined;
+      const errorMessage =
+        isObject(data) && "message" in data
+          ? String((data as { message?: unknown }).message ?? "Failed to delete record")
+          : "Failed to delete record";
+
+      toast.error(errorMessage);
     } finally {
       setIsDeleting(false);
     }
@@ -248,8 +303,12 @@ const SearchRentals: React.FC = () => {
       </div>
 
       <div className="grid flex-1 grid-cols-1 gap-4 overflow-y-auto md:grid-cols-2">
-        {loading ? (
+        {loading && filtered.length === 0 ? (
           <p className="p-4 text-slate-500">Loading directory...</p>
+        ) : filtered.length === 0 ? (
+          <p className="col-span-full p-4 text-center text-slate-500">
+            No matching customers found.
+          </p>
         ) : (
           filtered.map((r, index) => (
             <div
@@ -260,15 +319,16 @@ const SearchRentals: React.FC = () => {
                   : "border-slate-200 bg-white hover:border-emerald-500"
               }`}
             >
-              {/* Delete Button placed at the front of each card/name item */}
+              {/* Delete Button placed at the front of each card */}
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation(); // Prevent opening the details modal
                   setRentalToDelete(r);
                 }}
-                className="rounded-xl p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
+                className="rounded-xl p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 focus:outline-none focus:ring-2 focus:ring-red-400"
                 title="Delete Record"
+                aria-label={`Delete ${r.customerName}`}
               >
                 <Trash2 className="size-5" />
               </button>
@@ -319,8 +379,14 @@ const SearchRentals: React.FC = () => {
 
       {/* Confirmation Modal */}
       {rentalToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="animate-in fade-in zoom-in-95 w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl duration-200">
+        <div
+          onClick={() => !isDeleting && setRentalToDelete(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="animate-in fade-in zoom-in-95 w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl duration-200"
+          >
             <h3 className="text-xl font-black text-slate-900">
               Confirm Deletion
             </h3>
@@ -329,14 +395,14 @@ const SearchRentals: React.FC = () => {
               <span className="font-bold text-slate-900">
                 {rentalToDelete.customerName}
               </span>
-              ? This action cannot be undone.
+              ? This action will permanently remove this customer's profile and history.
             </p>
             <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
                 disabled={isDeleting}
                 onClick={() => setRentalToDelete(null)}
-                className="rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-bold text-slate-600 transition-colors hover:bg-slate-200"
+                className="rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-bold text-slate-600 transition-colors hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -344,9 +410,16 @@ const SearchRentals: React.FC = () => {
                 type="button"
                 disabled={isDeleting}
                 onClick={confirmDelete}
-                className="flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-red-700"
+                className="flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {isDeleting ? "Deleting..." : "Delete Record"}
+                {isDeleting ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" />
+                    <span>Deleting...</span>
+                  </>
+                ) : (
+                  <span>Delete Record</span>
+                )}
               </button>
             </div>
           </div>
