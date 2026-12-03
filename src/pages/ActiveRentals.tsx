@@ -6,6 +6,8 @@ import { BatteryCharging, RefreshCw, Search, AlertCircle } from "lucide-react";
 import RentalDetailsModal, { ReactivateData } from "./RentalDetailsModal";
 import { ConfirmationModal } from "./ConfirmationModal";
 import CustomerAvatar from "../components/CustomerAvatar";
+import { matchesRentalSearch } from "../utils/searchHelpers";
+import { is30000mAhPB } from "../utils/powerBankHelpers";
 
 const ActiveRentals: React.FC = () => {
   const { token } = useAuth();
@@ -83,11 +85,8 @@ const ActiveRentals: React.FC = () => {
     if (token) fetchActiveRentals();
   }, [token]);
 
-  const filteredRentals = rentals.filter(
-    (r) =>
-      r.customerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (r.powerBankNumber &&
-        r.powerBankNumber.toLowerCase().includes(searchQuery.toLowerCase())),
+  const filteredRentals = rentals.filter((r) =>
+    matchesRentalSearch(r, searchQuery),
   );
 
   return (
@@ -135,11 +134,16 @@ const ActiveRentals: React.FC = () => {
                   >
                     {rental.customerName}
                   </h3>
-                  <p className="text-xs text-slate-400">
+                  <p className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
                     Power Number:{" "}
-                    <span className="text-slate-200">
+                    <span className="font-semibold text-slate-200">
                       {rental.powerBankNumber || "N/A"}
                     </span>
+                    {is30000mAhPB(rental.powerBankNumber) && (
+                      <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                        30,000mAh • 3 Days
+                      </span>
+                    )}
                   </p>
                 </div>
               </div>

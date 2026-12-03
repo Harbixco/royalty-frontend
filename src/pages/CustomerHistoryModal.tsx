@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { Rental } from "../types/rental";
+import { is30000mAhPB } from "../utils/powerBankHelpers";
 
 interface Props {
   customerName: string;
@@ -49,8 +50,13 @@ const CustomerHistoryModal: React.FC<Props> = ({
                 className="relative rounded-2xl border border-slate-800 bg-slate-900 p-4 transition hover:border-emerald-900"
               >
                 <div className="mb-2 flex items-start justify-between">
-                  <span className="rounded bg-slate-800 px-2 py-1 font-mono text-xs text-slate-400">
+                  <span className="flex items-center gap-1.5 rounded bg-slate-800 px-2 py-1 font-mono text-xs text-slate-400">
                     PB: {r.powerBankNumber}
+                    {is30000mAhPB(r.powerBankNumber) && (
+                      <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-sans text-[10px] font-bold text-amber-300">
+                        30,000mAh
+                      </span>
+                    )}
                   </span>
                   <span
                     className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${

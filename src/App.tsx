@@ -12,6 +12,7 @@ import HistoryLedger from "./pages/HistoryLedger";
 import NewRentalForm from "./pages/NewRentalForm";
 import SearchRentals from "./pages/SearchRentals";
 import EditProfile from "./pages/EditProfile"; // 1. Import the new component
+import RecentActions from "./pages/RecentActions";
 
 const App: React.FC = () => {
   return (
@@ -26,6 +27,7 @@ const App: React.FC = () => {
               <Route path="/active" element={<ActiveRentals />} />
               <Route path="/expired" element={<ExpiredRentals />} />
               <Route path="/history" element={<HistoryLedger />} />
+              <Route path="/recent-actions" element={<RecentActions />} />
               <Route path="/new-rental" element={<NewRentalForm />} />
               <Route path="/search" element={<SearchRentals />} />
               <Route path="/edit-profile" element={<EditProfile />} />{" "}

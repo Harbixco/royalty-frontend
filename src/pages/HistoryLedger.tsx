@@ -4,6 +4,7 @@ import { Rental } from "../types/rental";
 import RentalDetailsModal from "./RentalDetailsModal";
 import CustomerHistoryModal from "./CustomerHistoryModal";
 import toast from "react-hot-toast";
+import { matchesRentalSearch } from "../utils/searchHelpers";
 
 interface HistoryLog {
   date: string;
@@ -92,8 +93,6 @@ const HistoryLedger: React.FC = () => {
         <div className="text-slate-400">Loading...</div>
       ) : (
         history.map((log) => {
-          const q = searchQuery.toLowerCase();
-
           // 1. Combine all rentals for the day
           const allDailyRentals = [
             ...(log.rentalsCollected || []).map((r) => ({
@@ -119,8 +118,7 @@ const HistoryLedger: React.FC = () => {
           const filteredRentals = uniqueDailyRentals.filter(
             (r) =>
               r.displayStatus === "COLLECTED" &&
-              ((r.customerName || "").toLowerCase().includes(q) ||
-                (r.powerBankNumber || "").toLowerCase().includes(q)),
+              matchesRentalSearch(r, searchQuery),
           );
 
           if (filteredRentals.length === 0) return null;

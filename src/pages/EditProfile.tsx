@@ -5,6 +5,7 @@ import API from "../utils/api";
 import toast, { Toaster } from "react-hot-toast";
 import RentalDetailsModal from "./RentalDetailsModal";
 import CustomerAvatar from "../components/CustomerAvatar";
+import { matchesRentalSearch } from "../utils/searchHelpers";
 
 const EditProfile: React.FC = () => {
   const [query, setQuery] = useState<string>("");
@@ -13,7 +14,7 @@ const EditProfile: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [selectedRental, setSelectedRental] = useState<Rental | null>(null);
 
-  const fetchAll = async () => {
+  const fetchAll = async (activeQuery?: string) => {
     setLoading(true);
     try {
       const { data } = await API.get("/rentals/all");
@@ -25,7 +26,14 @@ const EditProfile: React.FC = () => {
       });
       const uniqueRentals = Array.from(uniqueProfilesMap.values());
       setRentals(uniqueRentals);
-      setFiltered(uniqueRentals);
+      const term = activeQuery !== undefined ? activeQuery : query;
+      setFiltered(
+        term.trim()
+          ? uniqueRentals.filter((r) =>
+              matchesRentalSearch(r, term, { includePhone: true }),
+            )
+          : uniqueRentals,
+      );
     } catch (err) {
       console.error("Failed to load records:", err);
       toast.error("Failed to load client directory");
@@ -40,15 +48,10 @@ const EditProfile: React.FC = () => {
 
   const handleSearch = (searchStr: string) => {
     setQuery(searchStr);
-    const lower = searchStr.toLowerCase();
-    const results = !lower
+    const results = !searchStr.trim()
       ? rentals
-      : rentals.filter(
-          (r) =>
-            r.customerName.toLowerCase().includes(lower) ||
-            r.phoneNumber.includes(lower) ||
-            (r.powerBankNumber &&
-              r.powerBankNumber.toLowerCase().includes(lower)),
+      : rentals.filter((r) =>
+          matchesRentalSearch(r, searchStr, { includePhone: true }),
         );
     setFiltered(results);
   };
@@ -63,7 +66,7 @@ const EditProfile: React.FC = () => {
       });
 
       toast.success("Profile updated successfully!");
-      await fetchAll();
+      await fetchAll(query);
       setSelectedRental(null);
     } catch (err) {
       console.error("Update error:", err);

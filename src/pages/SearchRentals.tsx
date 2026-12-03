@@ -6,6 +6,7 @@ import API from "../utils/api";
 import toast, { Toaster } from "react-hot-toast";
 import FlaggedOverlay from "./FlaggedOverlay";
 import CustomerAvatar from "../components/CustomerAvatar";
+import { matchesRentalSearch } from "../utils/searchHelpers";
 
 const SearchRentals: React.FC = () => {
   const [query, setQuery] = useState<string>("");
@@ -79,21 +80,10 @@ const SearchRentals: React.FC = () => {
 
       const currentTerm = activeQuery !== undefined ? activeQuery : query;
       if (currentTerm && currentTerm.trim()) {
-        const lower = currentTerm.toLowerCase();
         setFiltered(
-          uniqueRentals.filter((r) => {
-            const name = r.customerName?.toLowerCase() || "";
-            const phone = r.phoneNumber?.toString() || "";
-            const calling = r.callingNumber?.toString() || "";
-            const powerBank = r.powerBankNumber?.toLowerCase() || "";
-
-            return (
-              name.includes(lower) ||
-              phone.includes(lower) ||
-              calling.includes(lower) ||
-              powerBank.includes(lower)
-            );
-          }),
+          uniqueRentals.filter((r) =>
+            matchesRentalSearch(r, currentTerm, { includePhone: true }),
+          ),
         );
       } else {
         setFiltered(uniqueRentals);
@@ -112,23 +102,11 @@ const SearchRentals: React.FC = () => {
 
   const handleSearch = (searchStr: string) => {
     setQuery(searchStr);
-    const lower = searchStr.toLowerCase().trim();
-
-    const results = !lower
+    const results = !searchStr.trim()
       ? rentals
-      : rentals.filter((r) => {
-          const name = r.customerName?.toLowerCase() || "";
-          const phone = r.phoneNumber?.toString() || "";
-          const calling = r.callingNumber?.toString() || "";
-          const powerBank = r.powerBankNumber?.toLowerCase() || "";
-
-          return (
-            name.includes(lower) ||
-            phone.includes(lower) ||
-            calling.includes(lower) ||
-            powerBank.includes(lower)
-          );
-        });
+      : rentals.filter((r) =>
+          matchesRentalSearch(r, searchStr, { includePhone: true }),
+        );
 
     setFiltered(results);
   };
@@ -373,6 +351,7 @@ const SearchRentals: React.FC = () => {
           onReactivate={handleReactivate}
           onUpdate={handleUpdateProfile}
           onToggleIssue={(data) => handleToggleIssue(selectedRental, data)}
+          onSuccess={() => fetchAll(query)}
           type="history"
         />
       )}

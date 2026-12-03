@@ -13,6 +13,7 @@ import {
   Menu,
   X,
   BatteryCharging,
+  RotateCcw,
 } from "lucide-react";
 
 interface MenuItem {
@@ -32,6 +33,7 @@ const DashboardLayout: React.FC = () => {
     { path: "/active", name: "Active Rentals", icon: Layers },
     { path: "/expired", name: "Expired Rentals", icon: AlertTriangle },
     { path: "/history", name: "Daily History", icon: History },
+    { path: "/recent-actions", name: "Recent Action", icon: RotateCcw },
     { path: "/new-rental", name: "Add New Customer", icon: PlusCircle },
     { path: "/search", name: "Customer's Profile", icon: User },
     { path: "/edit-profile", name: "Edit Profile", icon: UserCog },

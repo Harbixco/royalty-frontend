@@ -6,6 +6,14 @@ import FlagReasonSelector from "./FlagReasonSelector";
 import { getWhatsAppLink } from "../utils/formatters";
 import CustomerHistoryModal from "./CustomerHistoryModal";
 import CustomerAvatar from "../components/CustomerAvatar";
+import API from "../utils/api";
+import {
+  formatHoursDuration,
+  getOverdueBreakdown,
+  is30000mAhPB,
+  isValidPB,
+  parsePowerBankNumber,
+} from "../utils/powerBankHelpers";
 
 export type ReactivateData = Pick<
   Rental,
@@ -124,6 +132,14 @@ const RentalDetailsModal: React.FC<Props> = ({
     signature: rental.signature,
   });
   const [showHistory, setShowHistory] = useState(false);
+  const [paidExpiredDays, setPaidExpiredDays] = useState<number>(
+    rental.paidExpiredDays || 0,
+  );
+  const [isPayingDays, setIsPayingDays] = useState(false);
+  const [daysToSubtract, setDaysToSubtract] = useState("1");
+  const [payingStaff, setPayingStaff] = useState("");
+  const [payDaysSubmitting, setPayDaysSubmitting] = useState(false);
+  const [payDaysError, setPayDaysError] = useState("");
 
   // Preview states for newly selected files
   const [customerPicPreview, setCustomerPicPreview] = useState<string | null>(
@@ -160,24 +176,33 @@ const RentalDetailsModal: React.FC<Props> = ({
 
   // An empty power bank number is valid (e.g. a PENDING customer who hasn't
   // been assigned one yet, or an admin editing profile details only). Only
-  // flag it as invalid when a value is actually entered and out of range.
+  // flag it as invalid when a value is actually entered and out of range
+  // (valid ranges: 1-200 Standard, 250-300 for 30,000mAh).
   const hasPowerBankValue =
     (formData.powerBankNumber || "").toString().trim() !== "";
-  const powerBankNumberVal = parseInt(formData.powerBankNumber || "0");
   const isPowerBankInvalid =
-    hasPowerBankValue && (powerBankNumberVal < 1 || powerBankNumberVal > 200);
+    hasPowerBankValue && !isValidPB(formData.powerBankNumber);
+  const is30kSelected = is30000mAhPB(formData.powerBankNumber);
   // In the "Assign Power Bank" flow a value is mandatory.
   const isPowerBankRequiredInvalid = !hasPowerBankValue || isPowerBankInvalid;
 
   const isStaffInvalid =
     !formData.staffAssigned || formData.staffAssigned.trim() === "";
 
-  const isNumberTaken = allRentals.some(
-    (r) =>
-      r.powerBankNumber === formData.powerBankNumber &&
-      (r.status === "ACTIVE" || r.status === "EXPIRED") &&
-      r._id !== rental._id,
-  );
+  const normalizedFormPB = parsePowerBankNumber(formData.powerBankNumber);
+  const isNumberTaken = allRentals.some((r) => {
+    if (r._id === rental._id) return false;
+    if (r.status !== "ACTIVE" && r.status !== "EXPIRED") return false;
+    const otherPB = parsePowerBankNumber(r.powerBankNumber);
+    if (normalizedFormPB !== null && otherPB !== null) {
+      return otherPB === normalizedFormPB;
+    }
+    return (
+      (r.powerBankNumber || "").toString().trim() !== "" &&
+      (r.powerBankNumber || "").toString().trim() ===
+        (formData.powerBankNumber || "").toString().trim()
+    );
+  });
 
   const handleToggle = async (data?: { reason: string; amount: number }) => {
     if (!onToggleIssue) return;
@@ -203,28 +228,18 @@ const RentalDetailsModal: React.FC<Props> = ({
 
     const diffInMs = end - start;
     const diffInHours = Math.round(diffInMs / (1000 * 60 * 60));
-    return `${diffInHours} Hours`;
+    return formatHoursDuration(diffInHours);
   };
 
-  const getOverdueTime = () => {
-    if (rental.status !== "EXPIRED") return null;
-
-    const dueDate = new Date(rental.expectedReturnTime || new Date()).getTime();
-    const now = new Date().getTime();
-
-    const diffInMs = now - dueDate;
-    const totalHours = Math.floor(diffInMs / (1000 * 60 * 60));
-
-    const days = Math.floor(totalHours / 24);
-    const hours = totalHours % 24;
-
-    if (days > 0)
-      return `${days} day${days > 1 ? "s" : ""}, ${hours} hour${hours !== 1 ? "s" : ""}`;
-    return `${hours} hour${hours !== 1 ? "s" : ""}`;
-  };
+  const overdueBreakdown = getOverdueBreakdown(
+    {
+      ...rental,
+      paidExpiredDays,
+    },
+    { allowActivePastDue: type === "expired" },
+  );
 
   const durationText = getDuration();
-  const overdueDisplay = getOverdueTime();
   const isValidUrl = (url: string | undefined) => url && url.startsWith("http");
 
   const isAssignDisabled =
@@ -315,23 +330,36 @@ const RentalDetailsModal: React.FC<Props> = ({
                 <input
                   type="number"
                   min="1"
-                  max="200"
+                  max="300"
+                  placeholder="1–200 (Standard) or 250–300 (30,000mAh)"
                   className={`w-full rounded-lg border p-2.5 text-white focus:outline-none ${
                     isPowerBankInvalid
-                      ? "border-red-500"
+                      ? "border-red-500 bg-slate-800"
                       : "border-slate-700 bg-slate-800"
                   }`}
                   value={formData.powerBankNumber}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    const nextIs30k = is30000mAhPB(val);
                     setFormData((prev) => ({
                       ...prev,
-                      powerBankNumber: e.target.value,
-                    }))
-                  }
+                      powerBankNumber: val,
+                      durationHours: nextIs30k
+                        ? 72
+                        : prev.durationHours === 72
+                          ? 24
+                          : prev.durationHours || 24,
+                    }));
+                  }}
                 />
+                {is30kSelected && (
+                  <p className="ml-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-bold text-amber-300">
+                    ⚡ 30,000mAh Category (250–300) • Automatically set to 3 Days (72 Hours)
+                  </p>
+                )}
                 {isPowerBankInvalid && (
                   <p className="ml-1 text-[10px] font-bold text-red-500">
-                    Number must be between 1 and 200
+                    Number must be between 1–200 or 250–300
                   </p>
                 )}
                 {isNumberTaken && (
@@ -346,24 +374,30 @@ const RentalDetailsModal: React.FC<Props> = ({
                 <label className="ml-1 text-[10px] font-bold uppercase tracking-wider text-emerald-500">
                   Rental Duration
                 </label>
-                <div className="flex gap-2">
-                  {[24, 48].map((h) => (
-                    <button
-                      key={h}
-                      type="button"
-                      onClick={() =>
-                        setFormData((prev) => ({ ...prev, durationHours: h }))
-                      }
-                      className={`flex-1 rounded-lg py-3 font-bold transition-all ${
-                        formData.durationHours === h
-                          ? "bg-emerald-600 text-white"
-                          : "bg-slate-800 text-slate-400 hover:bg-slate-700"
-                      }`}
-                    >
-                      {h} Hours
-                    </button>
-                  ))}
-                </div>
+                {is30kSelected ? (
+                  <div className="rounded-lg border border-amber-500/40 bg-amber-600/20 px-4 py-3 text-center font-bold text-amber-300">
+                    3 Days (72 Hours) — Auto-selected for 30,000mAh
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    {[24, 48].map((h) => (
+                      <button
+                        key={h}
+                        type="button"
+                        onClick={() =>
+                          setFormData((prev) => ({ ...prev, durationHours: h }))
+                        }
+                        className={`flex-1 rounded-lg py-3 font-bold transition-all ${
+                          formData.durationHours === h
+                            ? "bg-emerald-600 text-white"
+                            : "bg-slate-800 text-slate-400 hover:bg-slate-700"
+                        }`}
+                      >
+                        {h} Hours
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1">
@@ -400,7 +434,7 @@ const RentalDetailsModal: React.FC<Props> = ({
                       return;
                     }
                     if (isPowerBankRequiredInvalid) {
-                      alert("Power Bank number must be between 1 and 200.");
+                      alert("Power Bank number must be between 1–200 or 250–300.");
                       return;
                     }
                     if (isNumberTaken) {
@@ -412,9 +446,22 @@ const RentalDetailsModal: React.FC<Props> = ({
                     }
 
                     try {
+                      const effectiveHours = is30000mAhPB(
+                        formData.powerBankNumber,
+                      )
+                        ? 72
+                        : formData.durationHours || 24;
+                      const now = new Date();
+                      const computedEnd = new Date(
+                        now.getTime() + effectiveHours * 60 * 60 * 1000,
+                      );
+
                       await onReactivate?.({
                         ...formData,
                         _id: rental._id,
+                        durationHours: effectiveHours,
+                        startTime: now.toISOString(),
+                        expectedReturnTime: computedEnd.toISOString(),
                         staffAssigned: formData.staffAssigned,
                       });
                       setIsEditing(false);
@@ -546,7 +593,7 @@ const RentalDetailsModal: React.FC<Props> = ({
                 <button
                   onClick={async () => {
                     if (isPowerBankInvalid) {
-                      alert("Power Bank number must be between 1 and 200.");
+                      alert("Power Bank number must be between 1–200 or 250–300.");
                       return;
                     }
                     try {
@@ -656,9 +703,14 @@ const RentalDetailsModal: React.FC<Props> = ({
               </div>
 
               <div className="grid grid-cols-2 gap-4 rounded-lg bg-slate-950 p-4 text-sm">
-                <p>
+                <p className="flex flex-wrap items-center gap-1.5">
                   <strong>Power Bank:</strong>{" "}
-                  {rental.powerBankNumber || "Pending"}
+                  <span>{rental.powerBankNumber || "Pending"}</span>
+                  {is30000mAhPB(rental.powerBankNumber) && (
+                    <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                      30,000mAh
+                    </span>
+                  )}
                 </p>
                 <p>
                   <strong>WhatsApp:</strong>{" "}
@@ -724,10 +776,26 @@ const RentalDetailsModal: React.FC<Props> = ({
                       <strong>Due:</strong>{" "}
                       {formatDateTime(rental.expectedReturnTime)}
                     </p>
-                    {overdueDisplay && (
-                      <p className="col-span-2 font-bold text-red-400">
-                        <strong>Overdue Time:</strong> {overdueDisplay}
-                      </p>
+                    {overdueBreakdown && (
+                      <div className="col-span-2 space-y-1 rounded-lg border border-red-900/50 bg-red-950/30 p-3">
+                        <p className="font-bold text-red-400">
+                          <strong>
+                            {overdueBreakdown.paidDays > 0
+                              ? "Remaining Overdue Time:"
+                              : "Overdue Time:"}
+                          </strong>{" "}
+                          {overdueBreakdown.remainingText}
+                        </p>
+                        {overdueBreakdown.paidDays > 0 && (
+                          <p className="text-xs text-slate-300">
+                            Total Expired: {overdueBreakdown.totalText} • Paid:{" "}
+                            <span className="font-bold text-emerald-400">
+                              {overdueBreakdown.paidDays} day
+                              {overdueBreakdown.paidDays > 1 ? "s" : ""}
+                            </span>
+                          </p>
+                        )}
+                      </div>
                     )}
                   </>
                 ) : null}
@@ -761,6 +829,128 @@ const RentalDetailsModal: React.FC<Props> = ({
               >
                 Edit Profile
               </button>
+            )}
+
+            {overdueBreakdown && (
+              <div className="w-full">
+                {isPayingDays ? (
+                  <div className="space-y-3 rounded-xl border border-amber-500/40 bg-slate-800/80 p-4">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-amber-300">
+                        Subtract Paid Expired Days
+                      </h4>
+                      <span className="text-xs text-slate-400">
+                        Max left: {overdueBreakdown.maxAddableDays}d
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="mb-1 block text-[10px] font-bold uppercase text-slate-400">
+                          Days Paid
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={Math.max(1, overdueBreakdown.maxAddableDays)}
+                          value={daysToSubtract}
+                          onChange={(e) => {
+                            setDaysToSubtract(e.target.value);
+                            setPayDaysError("");
+                          }}
+                          className="w-full rounded-lg border border-slate-600 bg-slate-900 p-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[10px] font-bold uppercase text-slate-400">
+                          Staff (Optional)
+                        </label>
+                        <select
+                          value={payingStaff}
+                          onChange={(e) => setPayingStaff(e.target.value)}
+                          className="w-full rounded-lg border border-slate-600 bg-slate-900 p-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                        >
+                          <option value="">Select staff</option>
+                          <option value="Royal">Royal</option>
+                          <option value="Royal Woman">Royal Woman</option>
+                          <option value="Tope">Tope</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {payDaysError && (
+                      <p className="text-xs font-medium text-red-400">
+                        {payDaysError}
+                      </p>
+                    )}
+
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={
+                          payDaysSubmitting ||
+                          overdueBreakdown.maxAddableDays === 0
+                        }
+                        onClick={async () => {
+                          const parsed = Number(daysToSubtract);
+                          if (!Number.isInteger(parsed) || parsed < 1) {
+                            setPayDaysError("Enter a whole number of at least 1 day.");
+                            return;
+                          }
+                          setPayDaysSubmitting(true);
+                          setPayDaysError("");
+                          try {
+                            const { data } = await API.patch(
+                              `/rentals/${rental._id}/pay-expired-days`,
+                              { daysPaid: parsed, staffName: payingStaff },
+                            );
+                            setPaidExpiredDays(data.paidExpiredDays || 0);
+                            setIsPayingDays(false);
+                            setDaysToSubtract("1");
+                            setPayingStaff("");
+                            onSuccess?.();
+                          } catch (err: unknown) {
+                            const msg =
+                              (
+                                err as {
+                                  response?: { data?: { message?: string } };
+                                }
+                              )?.response?.data?.message ||
+                              "Failed to subtract paid days.";
+                            setPayDaysError(msg);
+                          } finally {
+                            setPayDaysSubmitting(false);
+                          }
+                        }}
+                        className="flex-1 rounded-lg bg-amber-600 py-2 text-sm font-bold text-white hover:bg-amber-500 disabled:opacity-50"
+                      >
+                        {payDaysSubmitting ? "Saving..." : "Confirm Subtraction"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsPayingDays(false);
+                          setPayDaysError("");
+                        }}
+                        className="rounded-lg bg-slate-700 px-4 py-2 text-sm text-slate-200 hover:bg-slate-600"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={overdueBreakdown.maxAddableDays === 0}
+                    onClick={() => setIsPayingDays(true)}
+                    className="w-full rounded-lg border border-amber-500/40 bg-amber-500/15 py-2.5 font-bold text-amber-300 transition hover:bg-amber-500/25 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {overdueBreakdown.maxAddableDays === 0
+                      ? "All Expired Days Marked Paid"
+                      : "Subtract Paid Expired Days"}
+                  </button>
+                )}
+              </div>
             )}
 
             {rental.status !== "EXPIRED" && (
@@ -834,7 +1024,7 @@ const RentalDetailsModal: React.FC<Props> = ({
               <button
                 onClick={() => {
                   const now = new Date();
-                  const hours = formData.durationHours || 24;
+                  const hours = 24;
                   const newEndTime = new Date(
                     now.getTime() + hours * 60 * 60 * 1000,
                   );
