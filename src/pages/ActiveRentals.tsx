@@ -141,7 +141,7 @@ const ActiveRentals: React.FC = () => {
                     </span>
                     {is30000mAhPB(rental.powerBankNumber) && (
                       <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-300">
-                        30,000mAh • 3 Days!
+                        30,000mAh • 3 Days
                       </span>
                     )}
                   </p>

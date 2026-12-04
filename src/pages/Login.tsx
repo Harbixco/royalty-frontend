@@ -2,7 +2,7 @@ import React, { useState, FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import API from "../utils/api";
-import { BatteryCharging, Lock, User } from "lucide-react";
+import { BatteryCharging, Lock, MapPin, User } from "lucide-react";
 
 const Login: React.FC = () => {
   const [username, setUsername] = useState<string>("");
@@ -50,8 +50,10 @@ const Login: React.FC = () => {
           <div className="mb-3 rounded-xl bg-emerald-500 p-3 shadow-lg shadow-emerald-500/20">
             <BatteryCharging className="size-8 text-white" />
           </div>
-          <h1 className="text-2xl font-bold text-slate-900">Admin Dashboard</h1>
-          <p className="text-sm text-slate-500">Power Bank Rental Management</p>
+          <h1 className="text-2xl font-bold text-slate-900">Royalty Store</h1>
+          <p className="text-sm text-slate-500">
+            Power Bank Rental Management
+          </p>
         </div>
 
         {error && (
@@ -103,6 +105,16 @@ const Login: React.FC = () => {
             {loading ? "Authenticating..." : "Sign In"}
           </button>
         </form>
+
+        <div className="mt-6 border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
+          <p className="font-semibold text-slate-700">
+            Royalty Store, Video and Music Enterprise
+          </p>
+          <p className="mt-1 flex items-center justify-center gap-1">
+            <MapPin className="size-3.5 shrink-0 text-emerald-600" />
+            <span>0 Iro Street, Ilawe, Ekiti State, Nigeria</span>
+          </p>
+        </div>
       </div>
     </div>
   );
