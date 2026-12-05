@@ -4,12 +4,14 @@ import { Rental } from "../types/rental";
 import RentalDetailsModal from "./RentalDetailsModal";
 import { ConfirmationModal } from "./ConfirmationModal";
 import FlaggedOverlay from "./FlaggedOverlay";
-import { AlertCircle, CalendarMinus } from "lucide-react";
+import { AlertCircle, CalendarMinus, Lock } from "lucide-react";
 import CustomerAvatar from "../components/CustomerAvatar";
 import { matchesRentalSearch } from "../utils/searchHelpers";
 import {
+  formatNaira,
   getOverdueBreakdown,
   is30000mAhPB,
+  resolveRentalAmount,
 } from "../utils/powerBankHelpers";
 
 const ExpiredRentals: React.FC = () => {
@@ -33,12 +35,14 @@ const ExpiredRentals: React.FC = () => {
     rental: Rental | null;
     daysPaid: string;
     staffName: string;
+    confirmationCode: string;
     submitting: boolean;
     error: string;
   }>({
     rental: null,
     daysPaid: "1",
     staffName: "",
+    confirmationCode: "",
     submitting: false,
     error: "",
   });
@@ -90,7 +94,8 @@ const ExpiredRentals: React.FC = () => {
     }
   };
 
-  const handleSubmitPayDays = async () => {
+  const handleSubmitPayDays = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     if (!payDaysModal.rental) return;
     const days = Number(payDaysModal.daysPaid);
     if (!Number.isInteger(days) || days < 1) {
@@ -101,16 +106,27 @@ const ExpiredRentals: React.FC = () => {
       return;
     }
 
+    const trimmedCode = payDaysModal.confirmationCode.trim();
+    if (!trimmedCode) {
+      setPayDaysModal((prev) => ({
+        ...prev,
+        error: "Please enter the security confirmation code.",
+      }));
+      return;
+    }
+
     setPayDaysModal((prev) => ({ ...prev, submitting: true, error: "" }));
     try {
       await API.patch(`/rentals/${payDaysModal.rental._id}/pay-expired-days`, {
         daysPaid: days,
         staffName: payDaysModal.staffName,
+        confirmationCode: trimmedCode,
       });
       setPayDaysModal({
         rental: null,
         daysPaid: "1",
         staffName: "",
+        confirmationCode: "",
         submitting: false,
         error: "",
       });
@@ -214,7 +230,8 @@ const ExpiredRentals: React.FC = () => {
           }
           className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
         >
-          <div
+          <form
+            onSubmit={handleSubmitPayDays}
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 text-white shadow-xl"
           >
@@ -227,24 +244,27 @@ const ExpiredRentals: React.FC = () => {
               (PB #{payDaysModal.rental.powerBankNumber || "N/A"})
             </p>
 
-            <div className="mt-4 space-y-1 rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs">
+            <div className="mt-4 space-y-1.5 rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs">
               <div className="flex justify-between">
                 <span className="text-slate-400">Total Expired Time:</span>
                 <span className="font-bold text-slate-200">
-                  {payDaysBreakdown.totalText}
+                  {payDaysBreakdown.totalText} (
+                  {formatNaira(payDaysBreakdown.totalPenalty)})
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-400">Already Paid:</span>
                 <span className="font-bold text-emerald-400">
                   {payDaysBreakdown.paidDays} day
-                  {payDaysBreakdown.paidDays !== 1 ? "s" : ""}
+                  {payDaysBreakdown.paidDays !== 1 ? "s" : ""} (-
+                  {formatNaira(payDaysBreakdown.paidPenaltyAmount)})
                 </span>
               </div>
-              <div className="flex justify-between border-t border-slate-800 pt-1">
-                <span className="text-slate-400">Current Unpaid Overdue:</span>
+              <div className="flex justify-between border-t border-slate-800 pt-1.5">
+                <span className="text-slate-400">Remaining Unpaid Overdue:</span>
                 <span className="font-bold text-red-400">
-                  {payDaysBreakdown.remainingText}
+                  {payDaysBreakdown.remainingText} (
+                  {formatNaira(payDaysBreakdown.remainingPenalty)})
                 </span>
               </div>
             </div>
@@ -252,7 +272,8 @@ const ExpiredRentals: React.FC = () => {
             <div className="mt-4 space-y-3">
               <div>
                 <label className="mb-1 block text-xs font-bold uppercase text-slate-400">
-                  Days Paid Now (Max left: {payDaysBreakdown.maxAddableDays})
+                  Days Paid Now (Max left: {payDaysBreakdown.maxAddableDays} •{" "}
+                  {formatNaira(payDaysBreakdown.dailyPenaltyRate)}/day)
                 </label>
                 <input
                   type="number"
@@ -268,6 +289,13 @@ const ExpiredRentals: React.FC = () => {
                   }
                   className="w-full rounded-lg border border-slate-700 bg-slate-800 p-2.5 text-white focus:border-amber-500 focus:outline-none"
                 />
+                <p className="mt-1 text-xs text-emerald-400">
+                  Deduction:{" "}
+                  {formatNaira(
+                    Math.max(0, Number(payDaysModal.daysPaid) || 0) *
+                      payDaysBreakdown.dailyPenaltyRate,
+                  )}
+                </p>
               </div>
 
               <div>
@@ -291,6 +319,33 @@ const ExpiredRentals: React.FC = () => {
                 </select>
               </div>
 
+              <div>
+                <label
+                  htmlFor="pay-days-confirmation-code"
+                  className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase text-slate-400"
+                >
+                  <Lock className="size-3.5 text-amber-400" />
+                  Security Confirmation Code
+                </label>
+                <input
+                  id="pay-days-confirmation-code"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  autoFocus
+                  placeholder="Enter confirmation code"
+                  value={payDaysModal.confirmationCode}
+                  onChange={(e) =>
+                    setPayDaysModal((prev) => ({
+                      ...prev,
+                      confirmationCode: e.target.value,
+                      error: "",
+                    }))
+                  }
+                  className="w-full rounded-lg border border-slate-700 bg-slate-800 p-2.5 text-white placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+
               {payDaysModal.error && (
                 <p className="text-xs font-medium text-red-400">
                   {payDaysModal.error}
@@ -310,18 +365,18 @@ const ExpiredRentals: React.FC = () => {
                 Cancel
               </button>
               <button
-                type="button"
+                type="submit"
                 disabled={
                   payDaysModal.submitting ||
-                  payDaysBreakdown.maxAddableDays === 0
+                  payDaysBreakdown.maxAddableDays === 0 ||
+                  !payDaysModal.confirmationCode.trim()
                 }
-                onClick={handleSubmitPayDays}
-                className="flex-1 rounded-lg bg-amber-600 py-2.5 text-sm font-bold text-white hover:bg-amber-500 disabled:opacity-50"
+                className="flex-1 rounded-lg bg-amber-600 py-2.5 text-sm font-bold text-white hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {payDaysModal.submitting ? "Saving..." : "Subtract Days"}
               </button>
             </div>
-          </div>
+          </form>
         </div>
       )}
 
@@ -335,6 +390,7 @@ const ExpiredRentals: React.FC = () => {
             const overdue = getOverdueBreakdown(r, {
               allowActivePastDue: true,
             });
+            const rentalFee = resolveRentalAmount(r);
             return (
               <div
                 key={r._id}
@@ -356,8 +412,11 @@ const ExpiredRentals: React.FC = () => {
                       </p>
                       {r.hasIssue && <FlaggedOverlay isVisible={true} />}
                     </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                       <span>PB #{r.powerBankNumber || "N/A"}</span>
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                        Base Paid: {formatNaira(rentalFee)}
+                      </span>
                       {is30000mAhPB(r.powerBankNumber) && (
                         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
                           30,000mAh
@@ -365,9 +424,10 @@ const ExpiredRentals: React.FC = () => {
                       )}
                       {overdue && (
                         <span className="font-semibold text-red-600">
-                          • Overdue: {overdue.remainingText}
+                          • Overdue: {overdue.remainingText} (Penalty:{" "}
+                          {formatNaira(overdue.remainingPenalty)})
                           {overdue.paidDays > 0
-                            ? ` (Paid ${overdue.paidDays}d of ${overdue.totalText})`
+                            ? ` • Paid ${overdue.paidDays}d`
                             : ""}
                         </span>
                       )}
@@ -384,6 +444,7 @@ const ExpiredRentals: React.FC = () => {
                         rental: r,
                         daysPaid: "1",
                         staffName: "",
+                        confirmationCode: "",
                         submitting: false,
                         error: "",
                       })

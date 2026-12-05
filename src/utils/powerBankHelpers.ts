@@ -25,6 +25,42 @@ export const formatHoursDuration = (hours: number): string => {
   return `${hours} Hours`;
 };
 
+export const formatNaira = (amount: number): string => {
+  return `₦${Math.max(0, Math.round(amount)).toLocaleString()}`;
+};
+
+export const getRentalFeeAmount = (
+  pbVal?: string | number | null,
+  durationHours?: number,
+): number => {
+  if (is30000mAhPB(pbVal)) {
+    return 2000;
+  }
+  const hours = Number(durationHours) || 24;
+  if (hours === 48) return 1000;
+  if (hours > 24 && hours % 24 === 0) return (hours / 24) * 500;
+  return 500;
+};
+
+export const resolveRentalAmount = (rental: Rental): number => {
+  if (rental.status === "PENDING") return 0;
+  if (is30000mAhPB(rental.powerBankNumber)) return 2000;
+  if (typeof rental.rentalAmount === "number" && rental.rentalAmount > 0) {
+    return rental.rentalAmount;
+  }
+
+  const startMs = rental.startTime ? new Date(rental.startTime).getTime() : NaN;
+  const dueMs = rental.expectedReturnTime
+    ? new Date(rental.expectedReturnTime).getTime()
+    : NaN;
+
+  if (!Number.isNaN(startMs) && !Number.isNaN(dueMs) && dueMs > startMs) {
+    const hours = Math.round((dueMs - startMs) / (1000 * 60 * 60));
+    return getRentalFeeAmount(rental.powerBankNumber, hours);
+  }
+  return 500;
+};
+
 export interface OverdueBreakdown {
   totalText: string;
   remainingText: string;
@@ -33,10 +69,46 @@ export interface OverdueBreakdown {
   totalHours: number;
   remainingHours: number;
   maxAddableDays: number;
+  dailyPenaltyRate: number;
+  totalPenalty: number;
+  paidPenaltyAmount: number;
+  remainingPenalty: number;
 }
 
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+export const computeSteppedPenalty = (
+  elapsedMs: number,
+  is30k: boolean,
+  allowImmediateAtZero = true,
+): number => {
+  const immediate = is30k ? 250 : 200;
+  const at8Hours = is30k ? 250 : 200;
+  const at24Hours = is30k ? 200 : 100;
+  const fullDayTotal = immediate + at8Hours + at24Hours; // ₦700 or ₦500
+
+  if (elapsedMs < 0) return 0;
+  if (elapsedMs === 0) return allowImmediateAtZero ? immediate : 0;
+
+  const totalHours = Math.floor(elapsedMs / HOUR_MS);
+  if (totalHours === 0) {
+    return immediate;
+  }
+
+  // Day 1 completes at 24h (₦500 / ₦700); Day 2 starts at hour 25 (1d 1h), etc.
+  const completedFullDays = Math.floor((totalHours - 1) / 24);
+  const hoursInCurrentDay = totalHours - completedFullDays * 24;
+
+  let currentDayPenalty = immediate;
+  if (hoursInCurrentDay >= 8) currentDayPenalty += at8Hours;
+  if (hoursInCurrentDay >= 24) currentDayPenalty += at24Hours;
+
+  return completedFullDays * fullDayTotal + currentDayPenalty;
+};
+
 const formatElapsedMs = (ms: number): string => {
-  const totalHours = Math.floor(Math.max(0, ms) / (1000 * 60 * 60));
+  const totalHours = Math.floor(Math.max(0, ms) / HOUR_MS);
   const days = Math.floor(totalHours / 24);
   const hours = totalHours % 24;
 
@@ -62,15 +134,22 @@ export const getOverdueBreakdown = (
 
   const totalDiffMs = Math.max(0, nowMs - dueMs);
   const paidDays = Math.max(0, rental.paidExpiredDays || 0);
-  const paidMs = paidDays * 24 * 60 * 60 * 1000;
+  const paidMs = paidDays * DAY_MS;
   const remainingMs = Math.max(0, totalDiffMs - paidMs);
 
-  const totalHours = Math.floor(totalDiffMs / (1000 * 60 * 60));
-  const remainingHours = Math.floor(remainingMs / (1000 * 60 * 60));
-  const maxExpiredDays = Math.max(
-    1,
-    Math.ceil(totalDiffMs / (24 * 60 * 60 * 1000)),
+  const is30k = is30000mAhPB(rental.powerBankNumber);
+  const dailyPenaltyRate = is30k ? 700 : 500;
+  const totalPenalty = computeSteppedPenalty(totalDiffMs, is30k, true);
+  const remainingPenalty = computeSteppedPenalty(
+    remainingMs,
+    is30k,
+    paidDays === 0,
   );
+  const paidPenaltyAmount = Math.max(0, totalPenalty - remainingPenalty);
+
+  const totalHours = Math.floor(totalDiffMs / HOUR_MS);
+  const remainingHours = Math.floor(remainingMs / HOUR_MS);
+  const maxExpiredDays = Math.max(1, Math.ceil(totalDiffMs / DAY_MS));
 
   return {
     totalText: formatElapsedMs(totalDiffMs),
@@ -80,5 +159,9 @@ export const getOverdueBreakdown = (
     totalHours,
     remainingHours,
     maxAddableDays: Math.max(0, maxExpiredDays - paidDays),
+    dailyPenaltyRate,
+    totalPenalty,
+    paidPenaltyAmount,
+    remainingPenalty,
   };
 };

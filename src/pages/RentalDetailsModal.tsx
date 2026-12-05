@@ -7,12 +7,16 @@ import { getWhatsAppLink } from "../utils/formatters";
 import CustomerHistoryModal from "./CustomerHistoryModal";
 import CustomerAvatar from "../components/CustomerAvatar";
 import API from "../utils/api";
+import { Lock } from "lucide-react";
 import {
   formatHoursDuration,
+  formatNaira,
   getOverdueBreakdown,
+  getRentalFeeAmount,
   is30000mAhPB,
   isValidPB,
   parsePowerBankNumber,
+  resolveRentalAmount,
 } from "../utils/powerBankHelpers";
 
 export type ReactivateData = Pick<
@@ -138,6 +142,7 @@ const RentalDetailsModal: React.FC<Props> = ({
   const [isPayingDays, setIsPayingDays] = useState(false);
   const [daysToSubtract, setDaysToSubtract] = useState("1");
   const [payingStaff, setPayingStaff] = useState("");
+  const [payDaysCode, setPayDaysCode] = useState("");
   const [payDaysSubmitting, setPayDaysSubmitting] = useState(false);
   const [payDaysError, setPayDaysError] = useState("");
 
@@ -376,7 +381,7 @@ const RentalDetailsModal: React.FC<Props> = ({
                 </label>
                 {is30kSelected ? (
                   <div className="rounded-lg border border-amber-500/40 bg-amber-600/20 px-4 py-3 text-center font-bold text-amber-300">
-                    3 Days (72 Hours) — Auto-selected for 30,000mAh
+                    3 Days (72 Hours) — ₦2,000 (Auto-selected for 30,000mAh)
                   </div>
                 ) : (
                   <div className="flex gap-2">
@@ -393,7 +398,10 @@ const RentalDetailsModal: React.FC<Props> = ({
                             : "bg-slate-800 text-slate-400 hover:bg-slate-700"
                         }`}
                       >
-                        {h} Hours
+                        {h} Hours —{" "}
+                        {formatNaira(
+                          getRentalFeeAmount(formData.powerBankNumber, h),
+                        )}
                       </button>
                     ))}
                   </div>
@@ -760,6 +768,14 @@ const RentalDetailsModal: React.FC<Props> = ({
                 <p>
                   <strong>Duration:</strong> {durationText}
                 </p>
+                {rental.status !== "PENDING" && (
+                  <p className="col-span-2">
+                    <strong>Rental Amount (Paid Upfront):</strong>{" "}
+                    <span className="font-bold text-emerald-400">
+                      {formatNaira(resolveRentalAmount(rental))}
+                    </span>
+                  </p>
+                )}
                 {rental.status === "RETURNED" ? (
                   <p className="col-span-2">
                     <strong>Returned At:</strong>{" "}
@@ -777,21 +793,28 @@ const RentalDetailsModal: React.FC<Props> = ({
                       {formatDateTime(rental.expectedReturnTime)}
                     </p>
                     {overdueBreakdown && (
-                      <div className="col-span-2 space-y-1 rounded-lg border border-red-900/50 bg-red-950/30 p-3">
-                        <p className="font-bold text-red-400">
-                          <strong>
-                            {overdueBreakdown.paidDays > 0
-                              ? "Remaining Overdue Time:"
-                              : "Overdue Time:"}
-                          </strong>{" "}
-                          {overdueBreakdown.remainingText}
-                        </p>
+                      <div className="col-span-2 space-y-1.5 rounded-lg border border-red-900/50 bg-red-950/30 p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="font-bold text-red-400">
+                            <strong>
+                              {overdueBreakdown.paidDays > 0
+                                ? "Remaining Overdue:"
+                                : "Overdue Time:"}
+                            </strong>{" "}
+                            {overdueBreakdown.remainingText}
+                          </p>
+                          <span className="rounded-md bg-red-500/20 px-2 py-0.5 text-xs font-extrabold text-red-300">
+                            Penalty Due: {formatNaira(overdueBreakdown.remainingPenalty)}
+                          </span>
+                        </div>
                         {overdueBreakdown.paidDays > 0 && (
                           <p className="text-xs text-slate-300">
-                            Total Expired: {overdueBreakdown.totalText} • Paid:{" "}
+                            Total Expired: {overdueBreakdown.totalText} (
+                            {formatNaira(overdueBreakdown.totalPenalty)}) • Paid:{" "}
                             <span className="font-bold text-emerald-400">
                               {overdueBreakdown.paidDays} day
-                              {overdueBreakdown.paidDays > 1 ? "s" : ""}
+                              {overdueBreakdown.paidDays > 1 ? "s" : ""} (-
+                              {formatNaira(overdueBreakdown.paidPenaltyAmount)})
                             </span>
                           </p>
                         )}
@@ -878,6 +901,36 @@ const RentalDetailsModal: React.FC<Props> = ({
                       </div>
                     </div>
 
+                    <div className="space-y-1">
+                      <label className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-400">
+                        <Lock className="size-3 text-amber-400" />
+                        Security Confirmation Code
+                      </label>
+                      <input
+                        type="password"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        placeholder="Enter confirmation code"
+                        value={payDaysCode}
+                        onChange={(e) => {
+                          setPayDaysCode(e.target.value);
+                          setPayDaysError("");
+                        }}
+                        className="w-full rounded-lg border border-slate-600 bg-slate-900 p-2 text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+                      />
+                    </div>
+
+                    <p className="text-xs text-slate-300">
+                      Penalty deduction:{" "}
+                      <span className="font-bold text-emerald-400">
+                        {formatNaira(
+                          Math.max(0, Number(daysToSubtract) || 0) *
+                            overdueBreakdown.dailyPenaltyRate,
+                        )}
+                      </span>{" "}
+                      ({formatNaira(overdueBreakdown.dailyPenaltyRate)}/day)
+                    </p>
+
                     {payDaysError && (
                       <p className="text-xs font-medium text-red-400">
                         {payDaysError}
@@ -889,7 +942,8 @@ const RentalDetailsModal: React.FC<Props> = ({
                         type="button"
                         disabled={
                           payDaysSubmitting ||
-                          overdueBreakdown.maxAddableDays === 0
+                          overdueBreakdown.maxAddableDays === 0 ||
+                          !payDaysCode.trim()
                         }
                         onClick={async () => {
                           const parsed = Number(daysToSubtract);
@@ -897,17 +951,26 @@ const RentalDetailsModal: React.FC<Props> = ({
                             setPayDaysError("Enter a whole number of at least 1 day.");
                             return;
                           }
+                          if (!payDaysCode.trim()) {
+                            setPayDaysError("Please enter the security confirmation code.");
+                            return;
+                          }
                           setPayDaysSubmitting(true);
                           setPayDaysError("");
                           try {
                             const { data } = await API.patch(
                               `/rentals/${rental._id}/pay-expired-days`,
-                              { daysPaid: parsed, staffName: payingStaff },
+                              {
+                                daysPaid: parsed,
+                                staffName: payingStaff,
+                                confirmationCode: payDaysCode.trim(),
+                              },
                             );
                             setPaidExpiredDays(data.paidExpiredDays || 0);
                             setIsPayingDays(false);
                             setDaysToSubtract("1");
                             setPayingStaff("");
+                            setPayDaysCode("");
                             onSuccess?.();
                           } catch (err: unknown) {
                             const msg =
@@ -922,7 +985,7 @@ const RentalDetailsModal: React.FC<Props> = ({
                             setPayDaysSubmitting(false);
                           }
                         }}
-                        className="flex-1 rounded-lg bg-amber-600 py-2 text-sm font-bold text-white hover:bg-amber-500 disabled:opacity-50"
+                        className="flex-1 rounded-lg bg-amber-600 py-2 text-sm font-bold text-white hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {payDaysSubmitting ? "Saving..." : "Confirm Subtraction"}
                       </button>
@@ -930,6 +993,7 @@ const RentalDetailsModal: React.FC<Props> = ({
                         type="button"
                         onClick={() => {
                           setIsPayingDays(false);
+                          setPayDaysCode("");
                           setPayDaysError("");
                         }}
                         className="rounded-lg bg-slate-700 px-4 py-2 text-sm text-slate-200 hover:bg-slate-600"

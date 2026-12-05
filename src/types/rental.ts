@@ -21,6 +21,7 @@ export interface Rental {
   staffAssigned: string | null;
   returnedBy?: string;
   flaggedAmount?: number;
+  rentalAmount?: number;
   paidExpiredDays?: number;
 }
 

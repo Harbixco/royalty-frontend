@@ -7,7 +7,11 @@ import RentalDetailsModal, { ReactivateData } from "./RentalDetailsModal";
 import { ConfirmationModal } from "./ConfirmationModal";
 import CustomerAvatar from "../components/CustomerAvatar";
 import { matchesRentalSearch } from "../utils/searchHelpers";
-import { is30000mAhPB } from "../utils/powerBankHelpers";
+import {
+  formatNaira,
+  is30000mAhPB,
+  resolveRentalAmount,
+} from "../utils/powerBankHelpers";
 
 const ActiveRentals: React.FC = () => {
   const { token } = useAuth();
@@ -144,6 +148,9 @@ const ActiveRentals: React.FC = () => {
                         30,000mAh • 3 Days
                       </span>
                     )}
+                    <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                      Paid: {formatNaira(resolveRentalAmount(rental))}
+                    </span>
                   </p>
                 </div>
               </div>

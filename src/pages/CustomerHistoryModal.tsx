@@ -1,6 +1,10 @@
 import React, { useMemo } from "react";
 import { Rental } from "../types/rental";
-import { is30000mAhPB } from "../utils/powerBankHelpers";
+import {
+  formatNaira,
+  is30000mAhPB,
+  resolveRentalAmount,
+} from "../utils/powerBankHelpers";
 
 interface Props {
   customerName: string;
@@ -55,6 +59,11 @@ const CustomerHistoryModal: React.FC<Props> = ({
                     {is30000mAhPB(r.powerBankNumber) && (
                       <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-sans text-[10px] font-bold text-amber-300">
                         30,000mAh
+                      </span>
+                    )}
+                    {r.status !== "PENDING" && (
+                      <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-sans text-[10px] font-bold text-emerald-300">
+                        {formatNaira(resolveRentalAmount(r))}
                       </span>
                     )}
                   </span>
