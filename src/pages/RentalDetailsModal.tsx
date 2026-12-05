@@ -13,9 +13,7 @@ import {
   formatNaira,
   getOverdueBreakdown,
   is30000mAhPB,
-  isStandard24hPB,
   isValidPB,
-  isWeekendRestrictedWAT,
   parsePowerBankNumber,
   resolveRentalAmount,
 } from "../utils/powerBankHelpers";
@@ -189,9 +187,6 @@ const RentalDetailsModal: React.FC<Props> = ({
   const isPowerBankInvalid =
     hasPowerBankValue && !isValidPB(formData.powerBankNumber);
   const is30kSelected = is30000mAhPB(formData.powerBankNumber);
-  const isWeekendRestricted = isWeekendRestrictedWAT();
-  const isWeekend24hBlocked =
-    isWeekendRestricted && isStandard24hPB(formData.powerBankNumber);
   // In the "Assign Power Bank" flow a value is mandatory.
   const isPowerBankRequiredInvalid = !hasPowerBankValue || isPowerBankInvalid;
 
@@ -336,22 +331,13 @@ const RentalDetailsModal: React.FC<Props> = ({
                 <label className="ml-1 text-[10px] font-bold uppercase tracking-wider text-emerald-500">
                   Power Bank Number
                 </label>
-                {isWeekendRestricted && (
-                  <p className="mb-1.5 rounded-md border border-amber-500/40 bg-amber-500/15 px-2.5 py-2 text-[11px] font-bold text-amber-300">
-                    Weekend Rule (Sat–Sun): 24-hour power banks (1–200) are disabled. Only 30,000mAh (250–300 • 48 Hours — ₦1,000) can be assigned.
-                  </p>
-                )}
                 <input
                   type="number"
-                  min={isWeekendRestricted ? 250 : 1}
-                  max={300}
-                  placeholder={
-                    isWeekendRestricted
-                      ? "250–300 (30,000mAh • 48 Hours only)"
-                      : "1–200 (24h) or 250–300 (30,000mAh • 48h)"
-                  }
+                  min="1"
+                  max="300"
+                  placeholder="1–200 (24h) or 250–300 (30,000mAh • 48h)"
                   className={`w-full rounded-lg border p-2.5 text-white focus:outline-none ${
-                    isPowerBankInvalid || isWeekend24hBlocked
+                    isPowerBankInvalid
                       ? "border-red-500 bg-slate-800"
                       : "border-slate-700 bg-slate-800"
                   }`}
@@ -368,12 +354,7 @@ const RentalDetailsModal: React.FC<Props> = ({
                 />
                 {is30kSelected && (
                   <p className="ml-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-bold text-amber-300">
-                    ⚡ 30,000mAh Category (250–300) • Permanently set to 48 Hours (₦1,000)
-                  </p>
-                )}
-                {isWeekend24hBlocked && (
-                  <p className="ml-1 text-[11px] font-bold text-red-400">
-                    24-hour power banks (1–200) cannot be assigned on Saturday and Sunday. Please assign a 30,000mAh unit (250–300).
+                    ⚡ 30,000mAh Category (250–300) • Permanently set to 48 Hours (₦1,500)
                   </p>
                 )}
                 {isPowerBankInvalid && (
@@ -393,13 +374,9 @@ const RentalDetailsModal: React.FC<Props> = ({
                 <label className="ml-1 text-[10px] font-bold uppercase tracking-wider text-emerald-500">
                   Rental Duration
                 </label>
-                {isWeekend24hBlocked ? (
-                  <div className="rounded-lg border border-red-500/40 bg-red-950/40 px-4 py-3 text-center text-sm font-bold text-red-300">
-                    24-Hour Power Bank Disabled on Saturday & Sunday
-                  </div>
-                ) : is30kSelected || isWeekendRestricted ? (
+                {is30kSelected ? (
                   <div className="rounded-lg border border-amber-500/40 bg-amber-600/20 px-4 py-3 text-center font-bold text-amber-300">
-                    48 Hours (2 Days) — ₦1,000
+                    48 Hours (2 Days) — ₦1,500
                   </div>
                 ) : (
                   <div className="rounded-lg border border-emerald-500/40 bg-emerald-600/20 px-4 py-3 text-center font-bold text-emerald-300">
@@ -445,12 +422,6 @@ const RentalDetailsModal: React.FC<Props> = ({
                       alert("Power Bank number must be between 1–200 or 250–300.");
                       return;
                     }
-                    if (isWeekend24hBlocked) {
-                      alert(
-                        "24-hour power banks (1–200) cannot be assigned on Saturday and Sunday. Only 30,000mAh (250–300, 48 Hours) is available.",
-                      );
-                      return;
-                    }
                     if (isNumberTaken) {
 
                       alert(
@@ -493,7 +464,6 @@ const RentalDetailsModal: React.FC<Props> = ({
                   disabled={
                     isStaffInvalid ||
                     isPowerBankRequiredInvalid ||
-                    isWeekend24hBlocked ||
                     isNumberTaken
                   }
 
@@ -1107,7 +1077,7 @@ const RentalDetailsModal: React.FC<Props> = ({
               <button
                 onClick={() => {
                   const now = new Date();
-                  const hours = isWeekendRestrictedWAT(now) ? 48 : 24;
+                  const hours = 24;
                   const newEndTime = new Date(
                     now.getTime() + hours * 60 * 60 * 1000,
                   );

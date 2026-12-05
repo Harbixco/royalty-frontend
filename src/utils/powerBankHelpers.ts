@@ -46,8 +46,7 @@ export const getRentalFeeAmount = (
   durationHours?: number,
 ): number => {
   if (is30000mAhPB(pbVal)) {
-    const parsed = Number(durationHours);
-    return parsed === 72 ? 1500 : 1000;
+    return 1500;
   }
   const parsed = Number(durationHours);
   if (parsed === 48) return 1000;
