@@ -17,6 +17,18 @@ export const is30000mAhPB = (val?: string | number | null): boolean => {
   return n !== null && n >= 250 && n <= 300;
 };
 
+export const isStandard24hPB = (val?: string | number | null): boolean => {
+  const n = parsePowerBankNumber(val);
+  return n !== null && n >= 1 && n <= 200;
+};
+
+export const isWeekendRestrictedWAT = (date: Date = new Date()): boolean => {
+  // Saturday (6) and Sunday (0) in West Africa Time (UTC+1)
+  const watDate = new Date(date.getTime() + 60 * 60 * 1000);
+  const day = watDate.getUTCDay();
+  return day === 0 || day === 6;
+};
+
 export const formatHoursDuration = (hours: number): string => {
   if (hours >= 48 && hours % 24 === 0) {
     const days = hours / 24;
