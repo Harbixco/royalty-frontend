@@ -66,6 +66,11 @@ const CustomerHistoryModal: React.FC<Props> = ({
                         {formatNaira(resolveRentalAmount(r))}
                       </span>
                     )}
+                    {r.status === "RETURNED" && (r.expireFee || 0) > 0 && (
+                      <span className="rounded bg-red-500/20 px-1.5 py-0.5 font-sans text-[10px] font-bold text-red-300">
+                        Penalty: {formatNaira(r.expireFee || 0)}
+                      </span>
+                    )}
                   </span>
                   <span
                     className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${

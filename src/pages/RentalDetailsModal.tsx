@@ -777,12 +777,22 @@ const RentalDetailsModal: React.FC<Props> = ({
                   </p>
                 )}
                 {rental.status === "RETURNED" ? (
-                  <p className="col-span-2">
-                    <strong>Returned At:</strong>{" "}
-                    {formatDateTime(
-                      rental.actualReturnTime || rental.expectedReturnTime,
+                  <>
+                    <p className="col-span-2">
+                      <strong>Returned At:</strong>{" "}
+                      {formatDateTime(
+                        rental.actualReturnTime || rental.expectedReturnTime,
+                      )}
+                    </p>
+                    {(rental.expireFee || 0) > 0 && (
+                      <p className="col-span-2">
+                        <strong>Late Expire Fee:</strong>{" "}
+                        <span className="font-bold text-red-400">
+                          {formatNaira(rental.expireFee || 0)}
+                        </span>
+                      </p>
                     )}
-                  </p>
+                  </>
                 ) : rental.status !== "PENDING" ? (
                   <>
                     <p className="col-span-2">

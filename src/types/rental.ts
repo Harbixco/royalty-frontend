@@ -22,6 +22,7 @@ export interface Rental {
   returnedBy?: string;
   flaggedAmount?: number;
   rentalAmount?: number;
+  expireFee?: number;
   paidExpiredDays?: number;
 }
 
