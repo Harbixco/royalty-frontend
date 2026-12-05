@@ -10,6 +10,7 @@ import { matchesRentalSearch } from "../utils/searchHelpers";
 import {
   formatNaira,
   is30000mAhPB,
+  resolveDurationHoursFromRental,
   resolveRentalAmount,
 } from "../utils/powerBankHelpers";
 
@@ -145,7 +146,10 @@ const ActiveRentals: React.FC = () => {
                     </span>
                     {is30000mAhPB(rental.powerBankNumber) && (
                       <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-300">
-                        30,000mAh • 3 Days
+                        30,000mAh •{" "}
+                        {resolveDurationHoursFromRental(rental) === 72
+                          ? "3 Days"
+                          : "2 Days"}
                       </span>
                     )}
                     <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">

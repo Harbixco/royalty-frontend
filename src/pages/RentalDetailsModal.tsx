@@ -350,16 +350,16 @@ const RentalDetailsModal: React.FC<Props> = ({
                       ...prev,
                       powerBankNumber: val,
                       durationHours: nextIs30k
-                        ? 72
-                        : prev.durationHours === 72
-                          ? 24
-                          : prev.durationHours || 24,
+                        ? prev.durationHours === 72
+                          ? 72
+                          : 48
+                        : 24,
                     }));
                   }}
                 />
                 {is30kSelected && (
                   <p className="ml-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-bold text-amber-300">
-                    ⚡ 30,000mAh Category (250–300) • Automatically set to 3 Days (72 Hours)
+                    ⚡ 30,000mAh Category (250–300) • Select 48 Hours (₦1,000) or 72 Hours (₦1,500)
                   </p>
                 )}
                 {isPowerBankInvalid && (
@@ -380,30 +380,39 @@ const RentalDetailsModal: React.FC<Props> = ({
                   Rental Duration
                 </label>
                 {is30kSelected ? (
-                  <div className="rounded-lg border border-amber-500/40 bg-amber-600/20 px-4 py-3 text-center font-bold text-amber-300">
-                    3 Days (72 Hours) — ₦2,000 (Auto-selected for 30,000mAh)
-                  </div>
-                ) : (
                   <div className="flex gap-2">
-                    {[24, 48].map((h) => (
+                    {[
+                      { hours: 48, label: "48 Hours (2 Days)" },
+                      { hours: 72, label: "72 Hours (3 Days)" },
+                    ].map((opt) => (
                       <button
-                        key={h}
+                        key={opt.hours}
                         type="button"
                         onClick={() =>
-                          setFormData((prev) => ({ ...prev, durationHours: h }))
+                          setFormData((prev) => ({
+                            ...prev,
+                            durationHours: opt.hours,
+                          }))
                         }
-                        className={`flex-1 rounded-lg py-3 font-bold transition-all ${
-                          formData.durationHours === h
-                            ? "bg-emerald-600 text-white"
+                        className={`flex-1 rounded-lg py-3 text-sm font-bold transition-all ${
+                          (formData.durationHours === 72 ? 72 : 48) === opt.hours
+                            ? "bg-amber-600 text-white"
                             : "bg-slate-800 text-slate-400 hover:bg-slate-700"
                         }`}
                       >
-                        {h} Hours —{" "}
+                        {opt.label} —{" "}
                         {formatNaira(
-                          getRentalFeeAmount(formData.powerBankNumber, h),
+                          getRentalFeeAmount(
+                            formData.powerBankNumber,
+                            opt.hours,
+                          ),
                         )}
                       </button>
                     ))}
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-emerald-500/40 bg-emerald-600/20 px-4 py-3 text-center font-bold text-emerald-300">
+                    24 Hours — ₦500
                   </div>
                 )}
               </div>
@@ -457,8 +466,10 @@ const RentalDetailsModal: React.FC<Props> = ({
                       const effectiveHours = is30000mAhPB(
                         formData.powerBankNumber,
                       )
-                        ? 72
-                        : formData.durationHours || 24;
+                        ? formData.durationHours === 72
+                          ? 72
+                          : 48
+                        : 24;
                       const now = new Date();
                       const computedEnd = new Date(
                         now.getTime() + effectiveHours * 60 * 60 * 1000,

@@ -32,7 +32,7 @@ const DashboardLayout: React.FC = () => {
   const menuItems: MenuItem[] = [
     { path: "/active", name: "Active Rentals", icon: Layers },
     { path: "/expired", name: "Expired Rentals", icon: AlertTriangle },
-    { path: "/history", name: "Daily History", icon: History },
+    { path: "/history", name: "History", icon: History },
     { path: "/recent-actions", name: "Recent Action", icon: RotateCcw },
     { path: "/new-rental", name: "Add New Customer", icon: PlusCircle },
     { path: "/search", name: "Customer's Profile", icon: User },

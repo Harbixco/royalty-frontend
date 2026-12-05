@@ -18,7 +18,7 @@ export const is30000mAhPB = (val?: string | number | null): boolean => {
 };
 
 export const formatHoursDuration = (hours: number): string => {
-  if (hours >= 72 && hours % 24 === 0) {
+  if (hours >= 48 && hours % 24 === 0) {
     const days = hours / 24;
     return `${days} Days (${hours} Hours)`;
   }
@@ -34,21 +34,16 @@ export const getRentalFeeAmount = (
   durationHours?: number,
 ): number => {
   if (is30000mAhPB(pbVal)) {
-    return 2000;
+    const parsed = Number(durationHours);
+    return parsed === 72 ? 1500 : 1000;
   }
-  const hours = Number(durationHours) || 24;
-  if (hours === 48) return 1000;
-  if (hours > 24 && hours % 24 === 0) return (hours / 24) * 500;
+  const parsed = Number(durationHours);
+  if (parsed === 48) return 1000;
+  if (parsed > 24 && parsed % 24 === 0) return (parsed / 24) * 500;
   return 500;
 };
 
-export const resolveRentalAmount = (rental: Rental): number => {
-  if (rental.status === "PENDING") return 0;
-  if (is30000mAhPB(rental.powerBankNumber)) return 2000;
-  if (typeof rental.rentalAmount === "number" && rental.rentalAmount > 0) {
-    return rental.rentalAmount;
-  }
-
+export const resolveDurationHoursFromRental = (rental: Rental): number => {
   const startMs = rental.startTime ? new Date(rental.startTime).getTime() : NaN;
   const dueMs = rental.expectedReturnTime
     ? new Date(rental.expectedReturnTime).getTime()
@@ -56,9 +51,21 @@ export const resolveRentalAmount = (rental: Rental): number => {
 
   if (!Number.isNaN(startMs) && !Number.isNaN(dueMs) && dueMs > startMs) {
     const hours = Math.round((dueMs - startMs) / (1000 * 60 * 60));
-    return getRentalFeeAmount(rental.powerBankNumber, hours);
+    if (is30000mAhPB(rental.powerBankNumber)) {
+      return hours >= 60 ? 72 : 48;
+    }
+    return hours;
   }
-  return 500;
+  return is30000mAhPB(rental.powerBankNumber) ? 48 : 24;
+};
+
+export const resolveRentalAmount = (rental: Rental): number => {
+  if (rental.status === "PENDING") return 0;
+  if (typeof rental.rentalAmount === "number" && rental.rentalAmount > 0) {
+    return rental.rentalAmount;
+  }
+  const hours = resolveDurationHoursFromRental(rental);
+  return getRentalFeeAmount(rental.powerBankNumber, hours);
 };
 
 export interface OverdueBreakdown {
@@ -78,33 +85,25 @@ export interface OverdueBreakdown {
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
-export const computeSteppedPenalty = (
-  elapsedMs: number,
-  is30k: boolean,
-  allowImmediateAtZero = true,
-): number => {
-  const immediate = is30k ? 250 : 200;
-  const at8Hours = is30k ? 250 : 200;
-  const at24Hours = is30k ? 200 : 100;
-  const fullDayTotal = immediate + at8Hours + at24Hours; // ₦700 or ₦500
-
-  if (elapsedMs < 0) return 0;
-  if (elapsedMs === 0) return allowImmediateAtZero ? immediate : 0;
+export const computeSteppedPenalty = (elapsedMs: number): number => {
+  if (elapsedMs <= 0) return 0;
 
   const totalHours = Math.floor(elapsedMs / HOUR_MS);
-  if (totalHours === 0) {
-    return immediate;
+  if (totalHours < 1) {
+    return 0; // First hour grace period: penalty starts after 1 hour
   }
 
-  // Day 1 completes at 24h (₦500 / ₦700); Day 2 starts at hour 25 (1d 1h), etc.
+  // Option A repeating daily cycle (₦500/day):
+  // Day 1 completes at 24h (₦500); Day 2 begins after 24h (25h = +₦200, 32h = +₦100, 46h = +₦200)
   const completedFullDays = Math.floor((totalHours - 1) / 24);
-  const hoursInCurrentDay = totalHours - completedFullDays * 24;
+  const hoursInCurrentDay = totalHours - completedFullDays * 24; // 1..24
 
-  let currentDayPenalty = immediate;
-  if (hoursInCurrentDay >= 8) currentDayPenalty += at8Hours;
-  if (hoursInCurrentDay >= 24) currentDayPenalty += at24Hours;
+  let currentDayPenalty = 0;
+  if (hoursInCurrentDay >= 1) currentDayPenalty += 200;
+  if (hoursInCurrentDay >= 8) currentDayPenalty += 100;
+  if (hoursInCurrentDay >= 22) currentDayPenalty += 200;
 
-  return completedFullDays * fullDayTotal + currentDayPenalty;
+  return completedFullDays * 500 + currentDayPenalty;
 };
 
 const formatElapsedMs = (ms: number): string => {
@@ -137,14 +136,9 @@ export const getOverdueBreakdown = (
   const paidMs = paidDays * DAY_MS;
   const remainingMs = Math.max(0, totalDiffMs - paidMs);
 
-  const is30k = is30000mAhPB(rental.powerBankNumber);
-  const dailyPenaltyRate = is30k ? 700 : 500;
-  const totalPenalty = computeSteppedPenalty(totalDiffMs, is30k, true);
-  const remainingPenalty = computeSteppedPenalty(
-    remainingMs,
-    is30k,
-    paidDays === 0,
-  );
+  const dailyPenaltyRate = 500;
+  const totalPenalty = computeSteppedPenalty(totalDiffMs);
+  const remainingPenalty = computeSteppedPenalty(remainingMs);
   const paidPenaltyAmount = Math.max(0, totalPenalty - remainingPenalty);
 
   const totalHours = Math.floor(totalDiffMs / HOUR_MS);
