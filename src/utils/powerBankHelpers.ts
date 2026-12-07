@@ -105,14 +105,15 @@ export const computeSteppedPenalty = (elapsedMs: number): number => {
   }
 
   // Option A repeating daily cycle (₦500/day):
-  // Day 1 completes at 24h (₦500); Day 2 begins after 24h (25h = +₦200, 32h = +₦100, 46h = +₦200)
+  // 1-7h = ₦200, 8-13h = ₦300, 14-18h = ₦400, 19-24h = ₦500
   const completedFullDays = Math.floor((totalHours - 1) / 24);
   const hoursInCurrentDay = totalHours - completedFullDays * 24; // 1..24
 
   let currentDayPenalty = 0;
-  if (hoursInCurrentDay >= 1) currentDayPenalty += 200;
-  if (hoursInCurrentDay >= 8) currentDayPenalty += 100;
-  if (hoursInCurrentDay >= 22) currentDayPenalty += 200;
+  if (hoursInCurrentDay >= 19) currentDayPenalty = 500;
+  else if (hoursInCurrentDay >= 14) currentDayPenalty = 400;
+  else if (hoursInCurrentDay >= 8) currentDayPenalty = 300;
+  else if (hoursInCurrentDay >= 1) currentDayPenalty = 200;
 
   return completedFullDays * 500 + currentDayPenalty;
 };
