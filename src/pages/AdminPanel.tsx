@@ -370,11 +370,6 @@ const AdminPanel: React.FC = () => {
       label: `Customers${deleteRequests.length > 0 ? ` (${deleteRequests.length})` : ""}`,
       icon: <UserX className="h-4 w-4" />,
     },
-    {
-      id: "overrides",
-      label: "Overrides",
-      icon: <RotateCcw className="h-4 w-4" />,
-    },
   ];
 
   return (
