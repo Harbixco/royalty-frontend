@@ -746,8 +746,27 @@ const RentalDetailsModal: React.FC<Props> = ({
                     <span className="italic text-slate-500">Not provided</span>
                   )}
                 </p>
-                <p>
+                <p className="col-span-2">
                   <strong>Address:</strong> {rental.address}
+                </p>
+                <p>
+                  <strong>Guarantor:</strong>{" "}
+                  {rental.guarantorName || (
+                    <span className="italic text-slate-500">Not provided</span>
+                  )}
+                </p>
+                <p>
+                  <strong>Guarantor Phone:</strong>{" "}
+                  {rental.guarantorPhoneNumber ? (
+                    <a
+                      href={`tel:${rental.guarantorPhoneNumber}`}
+                      className="text-emerald-400 hover:underline"
+                    >
+                      {rental.guarantorPhoneNumber}
+                    </a>
+                  ) : (
+                    <span className="italic text-slate-500">Not provided</span>
+                  )}
                 </p>
               </div>
               <div className="border-t border-slate-700 pt-4">
@@ -823,6 +842,17 @@ const RentalDetailsModal: React.FC<Props> = ({
                 className="w-full rounded-lg bg-slate-800 py-2 font-bold text-slate-300 transition hover:bg-slate-700"
               >
                 View Customer History
+              </button>
+            )}
+            {(rental.status === "ACTIVE" ||
+              rental.status === "PENDING" ||
+              rental.status === "RETURNED" ||
+              rental.status === "EXPIRED") && (
+              <button
+                onClick={() => setIsEditingProfile(true)}
+                className="w-full rounded-lg bg-blue-600 py-2 font-bold text-white transition hover:bg-blue-500"
+              >
+                Edit Customer&apos;s Details
               </button>
             )}
             {onToggleIssue && (
