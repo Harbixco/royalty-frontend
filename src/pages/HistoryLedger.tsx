@@ -5,7 +5,6 @@ import RentalDetailsModal from "./RentalDetailsModal";
 import CustomerAvatar from "../components/CustomerAvatar";
 import toast, { Toaster } from "react-hot-toast";
 import { matchesRentalSearch } from "../utils/searchHelpers";
-import { formatNaira } from "../utils/powerBankHelpers";
 import {
   Calendar,
   ChevronDown,
@@ -13,10 +12,6 @@ import {
   ChevronRight,
   Search,
   RefreshCw,
-  Wallet,
-  ArrowDownLeft,
-  ArrowUpRight,
-  Clock,
   Receipt,
 } from "lucide-react";
 
@@ -430,63 +425,6 @@ const HistoryLedger: React.FC = () => {
           >
             <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
           </button>
-        </div>
-      </div>
-
-      {/* Summary KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-950/60 to-slate-900 p-5">
-          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-emerald-300">
-            <span>Total Day Revenue</span>
-            <Wallet className="size-4" />
-          </div>
-          <p className="mt-2 text-2xl font-black text-white">
-            {formatNaira(summary.totalRevenue)}
-          </p>
-          <p className="mt-1 text-xs text-slate-400">
-            Rental fees + expire fees
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-400">
-            <span>Rental Fees</span>
-            <ArrowUpRight className="size-4 text-emerald-400" />
-          </div>
-          <p className="mt-2 text-2xl font-black text-emerald-400">
-            {formatNaira(summary.totalRentalFees)}
-          </p>
-          <p className="mt-1 text-xs text-slate-400">
-            {summary.collectedCount} power bank
-            {summary.collectedCount === 1 ? "" : "s"} rented
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-400">
-            <span>Expire Fees Collected</span>
-            <Clock className="size-4 text-amber-400" />
-          </div>
-          <p className="mt-2 text-2xl font-black text-amber-400">
-            {formatNaira(summary.totalExpireFees)}
-          </p>
-          <p className="mt-1 text-xs text-slate-400">
-            Returns + {summary.paidExpiredDaysCount} paid-day settlement
-            {summary.paidExpiredDaysCount === 1 ? "" : "s"}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-400">
-            <span>Daily Activity</span>
-            <ArrowDownLeft className="size-4 text-blue-400" />
-          </div>
-          <p className="mt-2 text-2xl font-black text-white">
-            {transactions.length}
-          </p>
-          <p className="mt-1 text-xs text-slate-400">
-            {summary.collectedCount} rented • {summary.returnedCount} returned
-          </p>
         </div>
       </div>
 
