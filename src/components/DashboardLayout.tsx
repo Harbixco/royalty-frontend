@@ -14,7 +14,6 @@ import {
   X,
   BatteryCharging,
   RotateCcw,
-  ShieldCheck,
 } from "lucide-react";
 
 interface MenuItem {

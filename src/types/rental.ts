@@ -28,6 +28,12 @@ export interface Rental {
   suspensionReason?: string;
 }
 
+export interface PenaltyTier {
+  startHour: number;
+  endHour: number;
+  amount: number;
+}
+
 export interface SystemSettings {
   lockAllPowerBanks: boolean;
   lockNormalPowerBanks?: boolean;
@@ -39,6 +45,8 @@ export interface SystemSettings {
   penaltyTier2: number;
   penaltyTier3: number;
   penaltyTier4: number;
+  normalPenaltyTiers?: PenaltyTier[];
+  largePenaltyTiers?: PenaltyTier[];
 }
 
 export interface FormDataState {

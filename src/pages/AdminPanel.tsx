@@ -18,7 +18,7 @@ import {
   Trash2,
   Menu,
 } from "lucide-react";
-import { Rental, SystemSettings } from "../types/rental";
+import { Rental, SystemSettings, PenaltyTier } from "../types/rental";
 import { formatNaira } from "../utils/powerBankHelpers";
 
 const BASE_URL =
@@ -104,6 +104,18 @@ const AdminPanel: React.FC = () => {
     penaltyTier2: 300,
     penaltyTier3: 400,
     penaltyTier4: 500,
+    normalPenaltyTiers: [
+      { startHour: 1, endHour: 8, amount: 200 },
+      { startHour: 8, endHour: 14, amount: 300 },
+      { startHour: 14, endHour: 19, amount: 400 },
+      { startHour: 19, endHour: 24, amount: 500 },
+    ],
+    largePenaltyTiers: [
+      { startHour: 1, endHour: 8, amount: 200 },
+      { startHour: 8, endHour: 14, amount: 300 },
+      { startHour: 14, endHour: 19, amount: 400 },
+      { startHour: 19, endHour: 24, amount: 500 },
+    ],
   });
   const [pbInput, setPbInput] = useState("");
   const [savingSettings, setSavingSettings] = useState(false);
@@ -209,6 +221,14 @@ const AdminPanel: React.FC = () => {
     loadCustomersAndDeletes,
     loadOverrides,
   ]);
+
+  useEffect(() => {
+    if (activeTab !== "customers") return;
+    const timer = setTimeout(() => {
+      loadCustomersAndDeletes();
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [customerSearch, activeTab, loadCustomersAndDeletes]);
 
   const saveSettings = async (patch: Partial<SystemSettings>) => {
     setSavingSettings(true);
@@ -688,35 +708,195 @@ const AdminPanel: React.FC = () => {
 
         {/* PRICING TAB */}
         {activeTab === "pricing" && (
-          <div className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-6">
-            <h2 className="text-base font-bold">Rental & Penalty Pricing</h2>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {[
-                { key: "normalPrice24h", label: "Normal 24h (1–200)" },
-                { key: "largePrice48h", label: "30,000mAh 48h (250–300)" },
-                { key: "penaltyTier1", label: "Penalty 1h–8h" },
-                { key: "penaltyTier2", label: "Penalty 8h–14h" },
-                { key: "penaltyTier3", label: "Penalty 14h–19h" },
-                { key: "penaltyTier4", label: "Penalty 19h–24h+" },
-              ].map((field) => (
-                <div key={field.key}>
-                  <label className="mb-1 block text-xs font-bold text-slate-400">
-                    {field.label} (₦)
+          <div className="space-y-6 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+            <h2 className="text-base font-bold">
+              Rental & Penalty Pricing (Separate for 1–200 and 250–300)
+            </h2>
+
+            {/* 1-200 Normal */}
+            <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-950 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-emerald-400">
+                  1–200 (24h Normal)
+                </h3>
+                <div className="flex items-center gap-2">
+                  <label className="text-xs font-bold text-slate-400">
+                    Base Price (₦)
                   </label>
                   <input
                     type="number"
-                    value={(settings as any)[field.key]}
+                    value={settings.normalPrice24h}
                     onChange={(e) =>
                       setSettings((prev) => ({
                         ...prev,
-                        [field.key]: Number(e.target.value) || 0,
+                        normalPrice24h: Number(e.target.value) || 0,
                       }))
                     }
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                    className="w-28 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm text-white"
                   />
                 </div>
-              ))}
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                {(settings.normalPenaltyTiers || []).map(
+                  (tier: PenaltyTier, idx: number) => (
+                    <div
+                      key={idx}
+                      className="space-y-1.5 rounded-lg border border-slate-800 bg-slate-900 p-3"
+                    >
+                      <p className="text-[10px] font-bold uppercase text-slate-400">
+                        Tier {idx + 1}
+                      </p>
+                      <div className="flex items-center gap-1 text-xs">
+                        <input
+                          type="number"
+                          value={tier.startHour}
+                          onChange={(e) => {
+                            const next = [...(settings.normalPenaltyTiers || [])];
+                            next[idx] = {
+                              ...tier,
+                              startHour: Number(e.target.value) || 0,
+                            };
+                            setSettings((p) => ({
+                              ...p,
+                              normalPenaltyTiers: next,
+                            }));
+                          }}
+                          className="w-14 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-white"
+                        />
+                        <span>h –</span>
+                        <input
+                          type="number"
+                          value={tier.endHour}
+                          onChange={(e) => {
+                            const next = [...(settings.normalPenaltyTiers || [])];
+                            next[idx] = {
+                              ...tier,
+                              endHour: Number(e.target.value) || 1,
+                            };
+                            setSettings((p) => ({
+                              ...p,
+                              normalPenaltyTiers: next,
+                            }));
+                          }}
+                          className="w-14 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-white"
+                        />
+                        <span>h</span>
+                      </div>
+                      <input
+                        type="number"
+                        value={tier.amount}
+                        onChange={(e) => {
+                          const next = [...(settings.normalPenaltyTiers || [])];
+                          next[idx] = {
+                            ...tier,
+                            amount: Number(e.target.value) || 0,
+                          };
+                          setSettings((p) => ({
+                            ...p,
+                            normalPenaltyTiers: next,
+                          }));
+                        }}
+                        placeholder="₦"
+                        className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+                      />
+                    </div>
+                  ),
+                )}
+              </div>
             </div>
+
+            {/* 250-300 30,000mAh */}
+            <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-950 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-amber-400">
+                  250–300 (30,000mAh • 48h)
+                </h3>
+                <div className="flex items-center gap-2">
+                  <label className="text-xs font-bold text-slate-400">
+                    Base Price (₦)
+                  </label>
+                  <input
+                    type="number"
+                    value={settings.largePrice48h}
+                    onChange={(e) =>
+                      setSettings((prev) => ({
+                        ...prev,
+                        largePrice48h: Number(e.target.value) || 0,
+                      }))
+                    }
+                    className="w-28 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm text-white"
+                  />
+                </div>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                {(settings.largePenaltyTiers || []).map(
+                  (tier: PenaltyTier, idx: number) => (
+                    <div
+                      key={idx}
+                      className="space-y-1.5 rounded-lg border border-slate-800 bg-slate-900 p-3"
+                    >
+                      <p className="text-[10px] font-bold uppercase text-slate-400">
+                        Tier {idx + 1}
+                      </p>
+                      <div className="flex items-center gap-1 text-xs">
+                        <input
+                          type="number"
+                          value={tier.startHour}
+                          onChange={(e) => {
+                            const next = [...(settings.largePenaltyTiers || [])];
+                            next[idx] = {
+                              ...tier,
+                              startHour: Number(e.target.value) || 0,
+                            };
+                            setSettings((p) => ({
+                              ...p,
+                              largePenaltyTiers: next,
+                            }));
+                          }}
+                          className="w-14 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-white"
+                        />
+                        <span>h –</span>
+                        <input
+                          type="number"
+                          value={tier.endHour}
+                          onChange={(e) => {
+                            const next = [...(settings.largePenaltyTiers || [])];
+                            next[idx] = {
+                              ...tier,
+                              endHour: Number(e.target.value) || 1,
+                            };
+                            setSettings((p) => ({
+                              ...p,
+                              largePenaltyTiers: next,
+                            }));
+                          }}
+                          className="w-14 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-white"
+                        />
+                        <span>h</span>
+                      </div>
+                      <input
+                        type="number"
+                        value={tier.amount}
+                        onChange={(e) => {
+                          const next = [...(settings.largePenaltyTiers || [])];
+                          next[idx] = {
+                            ...tier,
+                            amount: Number(e.target.value) || 0,
+                          };
+                          setSettings((p) => ({
+                            ...p,
+                            largePenaltyTiers: next,
+                          }));
+                        }}
+                        placeholder="₦"
+                        className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+                      />
+                    </div>
+                  ),
+                )}
+              </div>
+            </div>
+
             <button
               disabled={savingSettings}
               onClick={() => saveSettings(settings)}

@@ -625,19 +625,9 @@ const HistoryLedger: React.FC = () => {
                         {tx.staffName || "—"}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-right font-bold">
-                        {tx.type === "COLLECTED" ? (
-                          <span className="text-emerald-400">
-                            +{formatNaira(tx.amount)}
-                          </span>
-                        ) : tx.amount > 0 ? (
-                          <span className="text-amber-400">
-                            +{formatNaira(tx.amount)}
-                          </span>
-                        ) : (
-                          <span className="text-xs font-medium text-slate-500">
-                            ₦0 (On Time)
-                          </span>
-                        )}
+                        <span className="text-xs font-medium text-slate-400">
+                          {tx.type === "COLLECTED" ? "Collected" : "Returned"}
+                        </span>
                       </td>
                     </tr>
                   );
