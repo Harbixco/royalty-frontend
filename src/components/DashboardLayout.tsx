@@ -113,14 +113,6 @@ const DashboardLayout: React.FC = () => {
         </div>
 
         <div className="space-y-2">
-          <Link
-            to="/admin"
-            onClick={() => setIsSidebarOpen(false)}
-            className="flex items-center gap-3 rounded-lg border border-transparent px-4 py-3 text-sm font-medium text-slate-400 transition-all hover:bg-slate-900 hover:text-emerald-400"
-          >
-            <ShieldCheck className="size-5" />
-            Admin Panel
-          </Link>
           <button
             onClick={handleLogout}
             className="flex w-full items-center gap-3 rounded-lg border border-transparent px-4 py-3 text-sm font-medium text-red-400 transition-all hover:border-red-900/50 hover:bg-red-950/30"
