@@ -719,7 +719,8 @@ const AdminPanel: React.FC = () => {
                   </label>
                   <input
                     type="number"
-                    value={settings.normalPrice24h}
+                    placeholder="500"
+                    value={settings.normalPrice24h || ""}
                     onChange={(e) =>
                       setSettings((prev) => ({
                         ...prev,
@@ -743,7 +744,8 @@ const AdminPanel: React.FC = () => {
                       <div className="flex items-center gap-1 text-xs">
                         <input
                           type="number"
-                          value={tier.startHour}
+                          placeholder="0"
+                          value={tier.startHour || ""}
                           onChange={(e) => {
                             const next = [...(settings.normalPenaltyTiers || [])];
                             next[idx] = {
@@ -760,7 +762,8 @@ const AdminPanel: React.FC = () => {
                         <span>h –</span>
                         <input
                           type="number"
-                          value={tier.endHour}
+                          placeholder="0"
+                          value={tier.endHour || ""}
                           onChange={(e) => {
                             const next = [...(settings.normalPenaltyTiers || [])];
                             next[idx] = {
@@ -778,7 +781,7 @@ const AdminPanel: React.FC = () => {
                       </div>
                       <input
                         type="number"
-                        value={tier.amount}
+                        value={tier.amount || ""}
                         onChange={(e) => {
                           const next = [...(settings.normalPenaltyTiers || [])];
                           next[idx] = {
@@ -811,7 +814,8 @@ const AdminPanel: React.FC = () => {
                   </label>
                   <input
                     type="number"
-                    value={settings.largePrice48h}
+                    placeholder="1500"
+                    value={settings.largePrice48h || ""}
                     onChange={(e) =>
                       setSettings((prev) => ({
                         ...prev,
@@ -835,7 +839,8 @@ const AdminPanel: React.FC = () => {
                       <div className="flex items-center gap-1 text-xs">
                         <input
                           type="number"
-                          value={tier.startHour}
+                          placeholder="0"
+                          value={tier.startHour || ""}
                           onChange={(e) => {
                             const next = [...(settings.largePenaltyTiers || [])];
                             next[idx] = {
@@ -852,7 +857,8 @@ const AdminPanel: React.FC = () => {
                         <span>h –</span>
                         <input
                           type="number"
-                          value={tier.endHour}
+                          placeholder="0"
+                          value={tier.endHour || ""}
                           onChange={(e) => {
                             const next = [...(settings.largePenaltyTiers || [])];
                             next[idx] = {
@@ -870,7 +876,7 @@ const AdminPanel: React.FC = () => {
                       </div>
                       <input
                         type="number"
-                        value={tier.amount}
+                        value={tier.amount || ""}
                         onChange={(e) => {
                           const next = [...(settings.largePenaltyTiers || [])];
                           next[idx] = {
