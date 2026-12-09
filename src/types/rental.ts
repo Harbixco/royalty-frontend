@@ -24,6 +24,19 @@ export interface Rental {
   rentalAmount?: number;
   expireFee?: number;
   paidExpiredDays?: number;
+  isSuspended?: boolean;
+  suspensionReason?: string;
+}
+
+export interface SystemSettings {
+  lockAllPowerBanks: boolean;
+  lockedPowerBanks: string[];
+  normalPrice24h: number;
+  largePrice48h: number;
+  penaltyTier1: number;
+  penaltyTier2: number;
+  penaltyTier3: number;
+  penaltyTier4: number;
 }
 
 export interface FormDataState {

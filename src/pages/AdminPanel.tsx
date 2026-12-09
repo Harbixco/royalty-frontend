@@ -1,0 +1,840 @@
+import React, { useEffect, useState, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
+import axios from "axios";
+import {
+  ShieldCheck,
+  DollarSign,
+  BatteryCharging,
+  Users,
+  UserX,
+  RotateCcw,
+  LogOut,
+  ArrowLeft,
+  Lock,
+  Unlock,
+  Check,
+  X,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import { Rental, SystemSettings } from "../types/rental";
+import { formatNaira } from "../utils/powerBankHelpers";
+
+const BASE_URL =
+  import.meta.env.VITE_API_URL ||
+  "https://royalty-backend-me2q.onrender.com/api";
+
+type TabId =
+  | "revenue"
+  | "powerbanks"
+  | "pricing"
+  | "staff"
+  | "customers"
+  | "overrides";
+
+interface StaffMember {
+  _id: string;
+  name: string;
+  isSuspended: boolean;
+}
+
+interface DeleteRequestItem {
+  _id: string;
+  rentalId: string;
+  customerName: string;
+  phoneNumber: string;
+  powerBankNumber: number | null;
+  requestedBy: string;
+  reason?: string;
+  createdAt: string;
+}
+
+interface ActionLogItem {
+  _id: string;
+  actionType: string;
+  description: string;
+  staffName: string;
+  createdAt: string;
+  reversed?: boolean;
+}
+
+const AdminPanel: React.FC = () => {
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState<TabId>("revenue");
+  const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(
+    null,
+  );
+
+  const showToast = (type: "ok" | "err", text: string) => {
+    setToast({ type, text });
+    setTimeout(() => setToast(null), 3500);
+  };
+
+  const adminApi = useCallback(() => {
+    const token = localStorage.getItem("adminPanelToken");
+    return axios.create({
+      baseURL: `${BASE_URL}/admin`,
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+  }, []);
+
+  const handleAuthError = useCallback(
+    (err: any) => {
+      if (err?.response?.status === 401 || err?.response?.status === 403) {
+        localStorage.removeItem("adminPanelToken");
+        navigate("/admin/login");
+        return true;
+      }
+      return false;
+    },
+    [navigate],
+  );
+
+  // Settings (Pricing + Power Bank Locks)
+  const [settings, setSettings] = useState<SystemSettings>({
+    lockAllPowerBanks: false,
+    lockedPowerBanks: [],
+    normalPrice24h: 500,
+    largePrice48h: 1500,
+    penaltyTier1: 200,
+    penaltyTier2: 300,
+    penaltyTier3: 400,
+    penaltyTier4: 500,
+  });
+  const [pbInput, setPbInput] = useState("");
+  const [savingSettings, setSavingSettings] = useState(false);
+
+  // Revenue
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const monthStr = new Date().toISOString().slice(0, 7);
+  const [revDate, setRevDate] = useState(todayStr);
+  const [revMonth, setRevMonth] = useState(monthStr);
+  const [revenueData, setRevenueData] = useState<any>(null);
+
+  // Staff
+  const [staffList, setStaffList] = useState<StaffMember[]>([]);
+  const [newStaffName, setNewStaffName] = useState("");
+
+  // Customers & Delete Requests
+  const [customerSearch, setCustomerSearch] = useState("");
+  const [customers, setCustomers] = useState<any[]>([]);
+  const [deleteRequests, setDeleteRequests] = useState<DeleteRequestItem[]>([]);
+
+  // Overrides (Expired + Recent Actions)
+  const [expiredRentals, setExpiredRentals] = useState<Rental[]>([]);
+  const [payDaysMap, setPayDaysMap] = useState<Record<string, string>>({});
+  const [recentActions, setRecentActions] = useState<ActionLogItem[]>([]);
+
+  useEffect(() => {
+    const token = localStorage.getItem("adminPanelToken");
+    if (!token) {
+      navigate("/admin/login");
+    }
+  }, [navigate]);
+
+  const loadSettings = useCallback(async () => {
+    try {
+      const res = await adminApi().get("/settings");
+      if (res.data) setSettings(res.data);
+    } catch (err) {
+      handleAuthError(err);
+    }
+  }, [adminApi, handleAuthError]);
+
+  const loadRevenue = useCallback(async () => {
+    try {
+      const res = await adminApi().get(
+        `/revenue?date=${revDate}&month=${revMonth}`,
+      );
+      setRevenueData(res.data);
+    } catch (err) {
+      handleAuthError(err);
+    }
+  }, [adminApi, handleAuthError, revDate, revMonth]);
+
+  const loadStaff = useCallback(async () => {
+    try {
+      const res = await adminApi().get("/staff");
+      setStaffList(res.data || []);
+    } catch (err) {
+      handleAuthError(err);
+    }
+  }, [adminApi, handleAuthError]);
+
+  const loadCustomersAndDeletes = useCallback(async () => {
+    try {
+      const [custRes, delRes] = await Promise.all([
+        adminApi().get(
+          `/customers${customerSearch ? `?q=${encodeURIComponent(customerSearch)}` : ""}`,
+        ),
+        adminApi().get("/delete-requests"),
+      ]);
+      setCustomers(custRes.data || []);
+      setDeleteRequests(delRes.data || []);
+    } catch (err) {
+      handleAuthError(err);
+    }
+  }, [adminApi, customerSearch, handleAuthError]);
+
+  const loadOverrides = useCallback(async () => {
+    try {
+      const [expRes, actRes] = await Promise.all([
+        adminApi().get("/expired"),
+        adminApi().get("/recent-actions"),
+      ]);
+      setExpiredRentals(expRes.data || []);
+      setRecentActions(actRes.data || []);
+    } catch (err) {
+      handleAuthError(err);
+    }
+  }, [adminApi, handleAuthError]);
+
+  useEffect(() => {
+    loadSettings();
+  }, [loadSettings]);
+
+  useEffect(() => {
+    if (activeTab === "revenue") loadRevenue();
+    if (activeTab === "staff") loadStaff();
+    if (activeTab === "customers") loadCustomersAndDeletes();
+    if (activeTab === "overrides") loadOverrides();
+  }, [
+    activeTab,
+    loadRevenue,
+    loadStaff,
+    loadCustomersAndDeletes,
+    loadOverrides,
+  ]);
+
+  const saveSettings = async (patch: Partial<SystemSettings>) => {
+    setSavingSettings(true);
+    try {
+      const res = await adminApi().put("/settings", { ...settings, ...patch });
+      setSettings(res.data);
+      showToast("ok", "Settings updated.");
+    } catch (err: any) {
+      if (!handleAuthError(err)) {
+        showToast("err", err?.response?.data?.message || "Failed to save.");
+      }
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const handleToggleLockPB = (pbNum: number) => {
+    const pbStr = String(pbNum);
+    const exists = settings.lockedPowerBanks.includes(pbStr);
+    const next = exists
+      ? settings.lockedPowerBanks.filter((n) => n !== pbStr)
+      : [...settings.lockedPowerBanks, pbStr].sort(
+          (a, b) => Number(a) - Number(b),
+        );
+    saveSettings({ lockedPowerBanks: next });
+  };
+
+  const handleAddStaff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newStaffName.trim()) return;
+    try {
+      await adminApi().post("/staff", { name: newStaffName.trim() });
+      setNewStaffName("");
+      loadStaff();
+      showToast("ok", "Staff added.");
+    } catch (err: any) {
+      if (!handleAuthError(err)) {
+        showToast("err", err?.response?.data?.message || "Failed to add staff.");
+      }
+    }
+  };
+
+  const handleToggleSuspendStaff = async (s: StaffMember) => {
+    try {
+      await adminApi().patch(`/staff/${s._id}/suspend`, {
+        isSuspended: !s.isSuspended,
+      });
+      loadStaff();
+      showToast(
+        "ok",
+        `${s.name} ${!s.isSuspended ? "suspended" : "unsuspended"}.`,
+      );
+    } catch (err: any) {
+      if (!handleAuthError(err)) {
+        showToast("err", "Failed to update staff.");
+      }
+    }
+  };
+
+  const handleToggleSuspendCustomer = async (
+    phoneNumber: string,
+    isSuspended: boolean,
+  ) => {
+    try {
+      await adminApi().patch("/customers/suspend", {
+        phoneNumber,
+        isSuspended: !isSuspended,
+        reason: !isSuspended ? "Suspended by Admin" : "",
+      });
+      loadCustomersAndDeletes();
+      showToast(
+        "ok",
+        `Customer ${!isSuspended ? "suspended" : "unsuspended"}.`,
+      );
+    } catch (err: any) {
+      if (!handleAuthError(err)) {
+        showToast("err", "Failed to update customer.");
+      }
+    }
+  };
+
+  const handleDeleteDecision = async (id: string, approve: boolean) => {
+    try {
+      await adminApi().post(
+        `/delete-requests/${id}/${approve ? "approve" : "reject"}`,
+      );
+      loadCustomersAndDeletes();
+      showToast("ok", approve ? "Customer deleted." : "Delete request rejected.");
+    } catch (err: any) {
+      if (!handleAuthError(err)) {
+        showToast("err", "Action failed.");
+      }
+    }
+  };
+
+  const handlePayExpiredDays = async (rentalId: string) => {
+    const daysPaid = Number(payDaysMap[rentalId] || "1");
+    if (!Number.isInteger(daysPaid) || daysPaid < 1) {
+      showToast("err", "Enter at least 1 day.");
+      return;
+    }
+    try {
+      await adminApi().patch(`/rentals/${rentalId}/pay-expired-days`, {
+        daysPaid,
+        staffName: "Admin",
+      });
+      loadOverrides();
+      showToast("ok", `Subtracted ${daysPaid} paid expired day(s).`);
+    } catch (err: any) {
+      if (!handleAuthError(err)) {
+        showToast("err", err?.response?.data?.message || "Failed to pay days.");
+      }
+    }
+  };
+
+  const handleReverseAction = async (actionId: string) => {
+    try {
+      await adminApi().post(`/recent-actions/${actionId}/reverse`);
+      loadOverrides();
+      showToast("ok", "Action reversed.");
+    } catch (err: any) {
+      if (!handleAuthError(err)) {
+        showToast("err", err?.response?.data?.message || "Reverse failed.");
+      }
+    }
+  };
+
+  const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
+    { id: "revenue", label: "Revenue", icon: <DollarSign className="h-4 w-4" /> },
+    {
+      id: "powerbanks",
+      label: "Power Banks",
+      icon: <BatteryCharging className="h-4 w-4" />,
+    },
+    { id: "pricing", label: "Pricing", icon: <DollarSign className="h-4 w-4" /> },
+    { id: "staff", label: "Staff", icon: <Users className="h-4 w-4" /> },
+    {
+      id: "customers",
+      label: `Customers${deleteRequests.length > 0 ? ` (${deleteRequests.length})` : ""}`,
+      icon: <UserX className="h-4 w-4" />,
+    },
+    {
+      id: "overrides",
+      label: "Overrides",
+      icon: <RotateCcw className="h-4 w-4" />,
+    },
+  ];
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-white">
+      <header className="border-b border-slate-800 bg-slate-900/90 px-4 py-4 sm:px-8">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/30">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-lg font-black tracking-tight">
+                Royalty Admin Control
+              </h1>
+              <p className="text-xs text-slate-400">
+                Locks, Staff, Pricing, Approvals & Revenue
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => navigate("/active")}
+              className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Staff View
+            </button>
+            <button
+              onClick={() => {
+                localStorage.removeItem("adminPanelToken");
+                navigate("/admin/login");
+              }}
+              className="flex items-center gap-1.5 rounded-lg bg-red-600/20 px-3 py-2 text-xs font-semibold text-red-400 hover:bg-red-600/30"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Lock Admin
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl p-4 sm:p-8">
+        {toast && (
+          <div
+            className={`mb-4 rounded-xl border px-4 py-3 text-sm font-semibold ${
+              toast.type === "ok"
+                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                : "border-red-500/40 bg-red-500/10 text-red-300"
+            }`}
+          >
+            {toast.text}
+          </div>
+        )}
+
+        <div className="mb-6 flex flex-wrap gap-2">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setActiveTab(t.id)}
+              className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
+                activeTab === t.id
+                  ? "bg-emerald-600 text-white shadow-lg shadow-emerald-900/30"
+                  : "border border-slate-800 bg-slate-900 text-slate-400 hover:text-white"
+              }`}
+            >
+              {t.icon}
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* REVENUE TAB */}
+        {activeTab === "revenue" && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap gap-4 rounded-2xl border border-slate-800 bg-slate-900 p-4">
+              <div>
+                <label className="mb-1 block text-[10px] font-bold uppercase text-slate-400">
+                  Daily Date
+                </label>
+                <input
+                  type="date"
+                  value={revDate}
+                  onChange={(e) => setRevDate(e.target.value)}
+                  className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-bold uppercase text-slate-400">
+                  Monthly
+                </label>
+                <input
+                  type="month"
+                  value={revMonth}
+                  onChange={(e) => setRevMonth(e.target.value)}
+                  className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                />
+              </div>
+            </div>
+
+            {revenueData && (
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+                  <p className="text-xs font-bold uppercase text-slate-400">
+                    Daily Total ({revDate})
+                  </p>
+                  <p className="mt-2 text-3xl font-black text-emerald-400">
+                    {formatNaira(revenueData.daily?.totalRevenue || 0)}
+                  </p>
+                  <div className="mt-3 flex gap-4 text-xs text-slate-400">
+                    <span>
+                      Rentals: {formatNaira(revenueData.daily?.rentalFees || 0)}
+                    </span>
+                    <span>
+                      Penalties: {formatNaira(revenueData.daily?.expireFees || 0)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+                  <p className="text-xs font-bold uppercase text-slate-400">
+                    Monthly Total ({revMonth})
+                  </p>
+                  <p className="mt-2 text-3xl font-black text-blue-400">
+                    {formatNaira(revenueData.monthly?.totalRevenue || 0)}
+                  </p>
+                  <div className="mt-3 flex gap-4 text-xs text-slate-400">
+                    <span>
+                      Rentals:{" "}
+                      {formatNaira(revenueData.monthly?.rentalFees || 0)}
+                    </span>
+                    <span>
+                      Penalties:{" "}
+                      {formatNaira(revenueData.monthly?.expireFees || 0)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* POWER BANKS TAB */}
+        {activeTab === "powerbanks" && (
+          <div className="space-y-6 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+              <div>
+                <h2 className="text-base font-bold">Master Power Bank Lock</h2>
+                <p className="text-xs text-slate-400">
+                  Lock all power banks at once to stop all new assignments
+                </p>
+              </div>
+              <button
+                disabled={savingSettings}
+                onClick={() =>
+                  saveSettings({
+                    lockAllPowerBanks: !settings.lockAllPowerBanks,
+                  })
+                }
+                className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold ${
+                  settings.lockAllPowerBanks
+                    ? "bg-red-600 text-white"
+                    : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                }`}
+              >
+                {settings.lockAllPowerBanks ? (
+                  <>
+                    <Lock className="h-4 w-4" /> All Locked (Click to Unlock)
+                  </>
+                ) : (
+                  <>
+                    <Unlock className="h-4 w-4" /> Lock All Power Banks
+                  </>
+                )}
+              </button>
+            </div>
+
+            <div>
+              <h3 className="mb-2 text-sm font-bold">
+                Lock Individual Power Bank (1–200 or 250–300)
+              </h3>
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  value={pbInput}
+                  onChange={(e) => setPbInput(e.target.value)}
+                  placeholder="Enter power bank number"
+                  className="w-56 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                />
+                <button
+                  onClick={() => {
+                    const n = Number(pbInput);
+                    if (!Number.isInteger(n) || n < 1 || n > 300) return;
+                    handleToggleLockPB(n);
+                    setPbInput("");
+                  }}
+                  className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500"
+                >
+                  Toggle Lock
+                </button>
+              </div>
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                {settings.lockedPowerBanks.length === 0 ? (
+                  <p className="text-xs text-slate-500">
+                    No individual power banks locked.
+                  </p>
+                ) : (
+                  settings.lockedPowerBanks.map((pb) => (
+                    <button
+                      key={pb}
+                      onClick={() => handleToggleLockPB(Number(pb))}
+                      className="flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-bold text-red-300 hover:bg-red-500/20"
+                    >
+                      <Lock className="h-3 w-3" /> #{pb} ×
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* PRICING TAB */}
+        {activeTab === "pricing" && (
+          <div className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+            <h2 className="text-base font-bold">Rental & Penalty Pricing</h2>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[
+                { key: "normalPrice24h", label: "Normal 24h (1–200)" },
+                { key: "largePrice48h", label: "30,000mAh 48h (250–300)" },
+                { key: "penaltyTier1", label: "Penalty 1h–8h" },
+                { key: "penaltyTier2", label: "Penalty 8h–14h" },
+                { key: "penaltyTier3", label: "Penalty 14h–19h" },
+                { key: "penaltyTier4", label: "Penalty 19h–24h+" },
+              ].map((field) => (
+                <div key={field.key}>
+                  <label className="mb-1 block text-xs font-bold text-slate-400">
+                    {field.label} (₦)
+                  </label>
+                  <input
+                    type="number"
+                    value={(settings as any)[field.key]}
+                    onChange={(e) =>
+                      setSettings((prev) => ({
+                        ...prev,
+                        [field.key]: Number(e.target.value) || 0,
+                      }))
+                    }
+                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                  />
+                </div>
+              ))}
+            </div>
+            <button
+              disabled={savingSettings}
+              onClick={() => saveSettings(settings)}
+              className="rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
+            >
+              {savingSettings ? "Saving..." : "Save Pricing"}
+            </button>
+          </div>
+        )}
+
+        {/* STAFF TAB */}
+        {activeTab === "staff" && (
+          <div className="space-y-6 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+            <form onSubmit={handleAddStaff} className="flex gap-2">
+              <input
+                type="text"
+                value={newStaffName}
+                onChange={(e) => setNewStaffName(e.target.value)}
+                placeholder="New staff name"
+                className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+              />
+              <button
+                type="submit"
+                className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500"
+              >
+                <Plus className="h-4 w-4" /> Add Staff
+              </button>
+            </form>
+
+            <div className="divide-y divide-slate-800">
+              {staffList.map((s) => (
+                <div
+                  key={s._id}
+                  className="flex items-center justify-between py-3"
+                >
+                  <div>
+                    <p className="font-bold">{s.name}</p>
+                    <p
+                      className={`text-xs ${s.isSuspended ? "text-red-400" : "text-emerald-400"}`}
+                    >
+                      {s.isSuspended ? "Suspended" : "Active"}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => handleToggleSuspendStaff(s)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
+                      s.isSuspended
+                        ? "bg-emerald-600/20 text-emerald-300 hover:bg-emerald-600/30"
+                        : "bg-red-600/20 text-red-300 hover:bg-red-600/30"
+                    }`}
+                  >
+                    {s.isSuspended ? "Unsuspend" : "Suspend"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* CUSTOMERS & DELETE REQUESTS TAB */}
+        {activeTab === "customers" && (
+          <div className="space-y-6">
+            {deleteRequests.length > 0 && (
+              <div className="rounded-2xl border border-amber-500/30 bg-slate-900 p-5">
+                <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-amber-300">
+                  <Trash2 className="h-4 w-4" /> Pending Delete Approvals (
+                  {deleteRequests.length})
+                </h2>
+                <div className="divide-y divide-slate-800">
+                  {deleteRequests.map((req) => (
+                    <div
+                      key={req._id}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3"
+                    >
+                      <div>
+                        <p className="font-bold">{req.customerName}</p>
+                        <p className="text-xs text-slate-400">
+                          {req.phoneNumber} • Requested by {req.requestedBy}
+                        </p>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => handleDeleteDecision(req._id, true)}
+                          className="flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-500"
+                        >
+                          <Check className="h-3.5 w-3.5" /> Approve Delete
+                        </button>
+                        <button
+                          onClick={() => handleDeleteDecision(req._id, false)}
+                          className="flex items-center gap-1 rounded-lg bg-slate-700 px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-600"
+                        >
+                          <X className="h-3.5 w-3.5" /> Reject
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+              <input
+                type="text"
+                value={customerSearch}
+                onChange={(e) => setCustomerSearch(e.target.value)}
+                placeholder="Search customer by name or phone..."
+                className="mb-4 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+              />
+              <div className="divide-y divide-slate-800">
+                {customers.map((c: any) => (
+                  <div
+                    key={c.phoneNumber}
+                    className="flex items-center justify-between py-3"
+                  >
+                    <div>
+                      <p className="font-bold">{c.customerName}</p>
+                      <p className="text-xs text-slate-400">{c.phoneNumber}</p>
+                    </div>
+                    <button
+                      onClick={() =>
+                        handleToggleSuspendCustomer(
+                          c.phoneNumber,
+                          Boolean(c.isSuspended),
+                        )
+                      }
+                      className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
+                        c.isSuspended
+                          ? "bg-emerald-600/20 text-emerald-300"
+                          : "bg-red-600/20 text-red-300"
+                      }`}
+                    >
+                      {c.isSuspended ? "Unsuspend" : "Suspend"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* OVERRIDES TAB */}
+        {activeTab === "overrides" && (
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+              <h2 className="mb-3 text-sm font-bold text-amber-300">
+                Subtract Paid Expired Days
+              </h2>
+              <div className="divide-y divide-slate-800">
+                {expiredRentals.length === 0 ? (
+                  <p className="text-xs text-slate-500">No expired rentals.</p>
+                ) : (
+                  expiredRentals.map((r) => (
+                    <div
+                      key={r._id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-3"
+                    >
+                      <div>
+                        <p className="text-sm font-bold">{r.customerName}</p>
+                        <p className="text-xs text-slate-400">
+                          PB #{r.powerBankNumber} • Paid days:{" "}
+                          {r.paidExpiredDays || 0}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          min={1}
+                          value={payDaysMap[r._id] || "1"}
+                          onChange={(e) =>
+                            setPayDaysMap((prev) => ({
+                              ...prev,
+                              [r._id]: e.target.value,
+                            }))
+                          }
+                          className="w-16 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+                        />
+                        <button
+                          onClick={() => handlePayExpiredDays(r._id)}
+                          className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-500"
+                        >
+                          Pay Days
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+              <h2 className="mb-3 text-sm font-bold text-blue-300">
+                Today&apos;s Recent Actions (Reverse)
+              </h2>
+              <div className="divide-y divide-slate-800">
+                {recentActions.length === 0 ? (
+                  <p className="text-xs text-slate-500">No actions today.</p>
+                ) : (
+                  recentActions.map((a) => (
+                    <div
+                      key={a._id}
+                      className="flex items-center justify-between gap-2 py-3"
+                    >
+                      <div>
+                        <p className="text-xs font-bold">{a.description}</p>
+                        <p className="text-[11px] text-slate-400">
+                          {a.actionType} • {a.staffName}
+                        </p>
+                      </div>
+                      {a.reversed ? (
+                        <span className="text-xs font-bold text-slate-500">
+                          Reversed
+                        </span>
+                      ) : (
+                        <button
+                          onClick={() => handleReverseAction(a._id)}
+                          className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-500"
+                        >
+                          Reverse
+                        </button>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+};
+
+export default AdminPanel;

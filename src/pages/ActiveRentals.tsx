@@ -26,13 +26,26 @@ const ActiveRentals: React.FC = () => {
   } | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [returningStaff, setReturningStaff] = useState("");
+  const [activeStaff, setActiveStaff] = useState<string[]>([
+    "Royal",
+    "Royal Woman",
+    "Tope",
+  ]);
 
   const fetchActiveRentals = async () => {
     setLoading(true);
     try {
-      const { data } = await API.get("/rentals/active");
-      const activeOnly = data.filter((r: Rental) => r.status === "ACTIVE");
+      const [activeRes, configRes] = await Promise.all([
+        API.get("/rentals/active"),
+        API.get("/rentals/config").catch(() => null),
+      ]);
+      const activeOnly = activeRes.data.filter(
+        (r: Rental) => r.status === "ACTIVE",
+      );
       setRentals(activeOnly);
+      if (configRes?.data?.activeStaff) {
+        setActiveStaff(configRes.data.activeStaff);
+      }
     } catch (err) {
       console.error("Failed to fetch:", err);
     } finally {
@@ -229,9 +242,11 @@ const ActiveRentals: React.FC = () => {
               onChange={(e) => setReturningStaff(e.target.value)}
             >
               <option value="">Select Staff Accepting Return</option>
-              <option value="Royal">Royal</option>
-              <option value="Royal Woman">Royal Woman</option>=
-              <option value="Tope">Tope</option>
+              {activeStaff.map((staff) => (
+                <option key={staff} value={staff}>
+                  {staff}
+                </option>
+              ))}
             </select>
 
             {!returningStaff && (

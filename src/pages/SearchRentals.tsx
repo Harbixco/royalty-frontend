@@ -211,7 +211,15 @@ const SearchRentals: React.FC = () => {
     const target = rentalToDelete;
 
     try {
-      await API.delete(`/rentals/${target._id}`);
+      const { data } = await API.delete(`/rentals/${target._id}`);
+      if (data?.pendingApproval) {
+        toast.success(
+          data.message || "Deletion request sent to Admin for approval",
+        );
+        setRentalToDelete(null);
+        return;
+      }
+
       toast.success("Record deleted successfully");
 
       // Optimistically remove from state for instant response
@@ -328,14 +336,17 @@ const SearchRentals: React.FC = () => {
                   />
                 </div>
 
-                <div className="flex flex-1 items-center justify-between">
+                <div className="flex flex-1 items-center justify-between gap-2">
                   <p className="font-bold text-slate-900">{r.customerName}</p>
 
-                  {r.hasIssue && (
-                    <div className="ml-auto">
-                      <FlaggedOverlay isVisible={true} />
-                    </div>
-                  )}
+                  <div className="ml-auto flex items-center gap-2">
+                    {r.isSuspended && (
+                      <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-rose-700">
+                        Suspended
+                      </span>
+                    )}
+                    {r.hasIssue && <FlaggedOverlay isVisible={true} />}
+                  </div>
                 </div>
               </div>
             </div>

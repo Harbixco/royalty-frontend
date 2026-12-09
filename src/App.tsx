@@ -5,6 +5,8 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import DashboardLayout from "./components/DashboardLayout";
 
 // Import your page components
+import AdminLogin from "./pages/AdminLogin";
+import AdminPanel from "./pages/AdminPanel";
 import Login from "./pages/Login";
 import ActiveRentals from "./pages/ActiveRentals";
 import ExpiredRentals from "./pages/ExpiredRentals";
@@ -20,6 +22,8 @@ const App: React.FC = () => {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
+        <Route path="/admin/login" element={<AdminLogin />} />
+        <Route path="/admin" element={<AdminPanel />} />
 
           <Route element={<ProtectedRoute />}>
             <Route element={<DashboardLayout />}>

@@ -1,17 +1,15 @@
-import React, { useState, useRef, useMemo } from "react";
+import React, { useState, useRef, useMemo, useEffect } from "react";
 import SignatureCanvas from "react-signature-canvas";
-import { Rental } from "../types/rental";
+import { Rental, SystemSettings } from "../types/rental";
 import FlaggedOverlay from "./FlaggedOverlay";
 import FlagReasonSelector from "./FlagReasonSelector";
 import { getWhatsAppLink } from "../utils/formatters";
 import CustomerHistoryModal from "./CustomerHistoryModal";
 import CustomerAvatar from "../components/CustomerAvatar";
 import API from "../utils/api";
-import { Lock } from "lucide-react";
 import {
   formatHoursDuration,
   formatNaira,
-  getOverdueBreakdown,
   is30000mAhPB,
   isValidPB,
   parsePowerBankNumber,
@@ -135,15 +133,25 @@ const RentalDetailsModal: React.FC<Props> = ({
     signature: rental.signature,
   });
   const [showHistory, setShowHistory] = useState(false);
-  const [paidExpiredDays, setPaidExpiredDays] = useState<number>(
-    rental.paidExpiredDays || 0,
-  );
-  const [isPayingDays, setIsPayingDays] = useState(false);
-  const [daysToSubtract, setDaysToSubtract] = useState("1");
-  const [payingStaff, setPayingStaff] = useState("");
-  const [payDaysCode, setPayDaysCode] = useState("");
-  const [payDaysSubmitting, setPayDaysSubmitting] = useState(false);
-  const [payDaysError, setPayDaysError] = useState("");
+  const [activeStaff, setActiveStaff] = useState<string[]>([
+    "Royal",
+    "Royal Woman",
+    "Tope",
+  ]);
+  const [settings, setSettings] = useState<SystemSettings | null>(null);
+
+  useEffect(() => {
+    API.get("/rentals/config")
+      .then((res) => {
+        if (Array.isArray(res.data?.activeStaff)) {
+          setActiveStaff(res.data.activeStaff);
+        }
+        if (res.data?.settings) {
+          setSettings(res.data.settings);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Preview states for newly selected files
   const [customerPicPreview, setCustomerPicPreview] = useState<string | null>(
@@ -234,14 +242,6 @@ const RentalDetailsModal: React.FC<Props> = ({
     const diffInHours = Math.round(diffInMs / (1000 * 60 * 60));
     return formatHoursDuration(diffInHours);
   };
-
-  const overdueBreakdown = getOverdueBreakdown(
-    {
-      ...rental,
-      paidExpiredDays,
-    },
-    { allowActivePastDue: type === "expired" },
-  );
 
   const durationText = getDuration();
   const isValidUrl = (url: string | undefined) => url && url.startsWith("http");
@@ -354,9 +354,23 @@ const RentalDetailsModal: React.FC<Props> = ({
                 />
                 {is30kSelected && (
                   <p className="ml-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-bold text-amber-300">
-                    ⚡ 30,000mAh Category (250–300) • Permanently set to 48 Hours (₦1,500)
+                    ⚡ 30,000mAh Category (250–300) • Permanently set to 48 Hours ({formatNaira(settings?.largePrice48h ?? 1500)})
                   </p>
                 )}
+                {(() => {
+                  const pbNum = parsePowerBankNumber(formData.powerBankNumber);
+                  const isLocked =
+                    Boolean(settings?.lockAllPowerBanks) ||
+                    (pbNum !== null &&
+                      Boolean(
+                        settings?.lockedPowerBanks?.includes(String(pbNum)),
+                      ));
+                  return isLocked ? (
+                    <p className="ml-1 text-[10px] font-bold text-red-500">
+                      🔒 This Power Bank is currently locked by Admin!
+                    </p>
+                  ) : null;
+                })()}
                 {isPowerBankInvalid && (
                   <p className="ml-1 text-[10px] font-bold text-red-500">
                     Number must be between 1–200 or 250–300
@@ -376,11 +390,11 @@ const RentalDetailsModal: React.FC<Props> = ({
                 </label>
                 {is30kSelected ? (
                   <div className="rounded-lg border border-amber-500/40 bg-amber-600/20 px-4 py-3 text-center font-bold text-amber-300">
-                    48 Hours (2 Days) — ₦1,500
+                    48 Hours (2 Days) — {formatNaira(settings?.largePrice48h ?? 1500)}
                   </div>
                 ) : (
                   <div className="rounded-lg border border-emerald-500/40 bg-emerald-600/20 px-4 py-3 text-center font-bold text-emerald-300">
-                    24 Hours — ₦500
+                    24 Hours — {formatNaira(settings?.normalPrice24h ?? 500)}
                   </div>
                 )}
               </div>
@@ -405,9 +419,11 @@ const RentalDetailsModal: React.FC<Props> = ({
                   }`}
                 >
                   <option value="">Select Staff Member</option>
-                  <option value="Royal">Royal</option>
-                  <option value="Royal Woman">Royal Woman</option>
-                  <option value="Tope">Tope</option>
+                  {activeStaff.map((staff) => (
+                    <option key={staff} value={staff}>
+                      {staff}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -781,231 +797,20 @@ const RentalDetailsModal: React.FC<Props> = ({
                       <strong>Due:</strong>{" "}
                       {formatDateTime(rental.expectedReturnTime)}
                     </p>
-                    {overdueBreakdown && (
-                      <div className="col-span-2 space-y-1.5 rounded-lg border border-red-900/50 bg-red-950/30 p-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p className="font-bold text-red-400">
-                            <strong>
-                              {overdueBreakdown.paidDays > 0
-                                ? "Remaining Overdue:"
-                                : "Overdue Time:"}
-                            </strong>{" "}
-                            {overdueBreakdown.remainingText}
-                          </p>
-                          <span className="rounded-md bg-red-500/20 px-2 py-0.5 text-xs font-extrabold text-red-300">
-                            Penalty Due: {formatNaira(overdueBreakdown.remainingPenalty)}
-                          </span>
-                        </div>
-                        {overdueBreakdown.paidDays > 0 && (
-                          <p className="text-xs text-slate-300">
-                            Total Expired: {overdueBreakdown.totalText} (
-                            {formatNaira(overdueBreakdown.totalPenalty)}) • Paid:{" "}
-                            <span className="font-bold text-emerald-400">
-                              {overdueBreakdown.paidDays} day
-                              {overdueBreakdown.paidDays > 1 ? "s" : ""} (-
-                              {formatNaira(overdueBreakdown.paidPenaltyAmount)})
-                            </span>
-                          </p>
-                        )}
-                      </div>
-                    )}
                   </>
                 ) : null}
               </div>
-              <div className="border-t border-slate-700 pt-4">
-                <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Guarantor Info
-                </h3>
-                <div className="grid grid-cols-2 gap-4 rounded-lg bg-slate-950 p-4 text-sm">
-                  <p>
-                    <strong>Name:</strong> {rental.guarantorName}
-                  </p>
-                  <p>
-                    <strong>Phone:</strong> {rental.guarantorPhoneNumber}
-                  </p>
-                </div>
-              </div>
             </div>
-          )}
-        </div>
+        )}
 
         {!isEditing && !isEditingProfile && (
           <div className="mt-6 flex flex-col gap-3">
-            {(rental.status === "ACTIVE" || 
-              rental.status === "PENDING" ||
-              rental.status === "RETURNED" || 
-              rental.status === "EXPIRED") && (
-              <button
-                onClick={() => setIsEditingProfile(true)}
-                className="flex-1 rounded-lg bg-blue-600 py-2 font-bold text-white hover:bg-blue-500"
-              >
-                Edit Profile
-              </button>
-            )}
-
-            {overdueBreakdown && (
-              <div className="w-full">
-                {isPayingDays ? (
-                  <div className="space-y-3 rounded-xl border border-amber-500/40 bg-slate-800/80 p-4">
-                    <div className="flex items-center justify-between">
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-amber-300">
-                        Subtract Paid Expired Days
-                      </h4>
-                      <span className="text-xs text-slate-400">
-                        Max left: {overdueBreakdown.maxAddableDays}d
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="mb-1 block text-[10px] font-bold uppercase text-slate-400">
-                          Days Paid
-                        </label>
-                        <input
-                          type="number"
-                          min={1}
-                          max={Math.max(1, overdueBreakdown.maxAddableDays)}
-                          value={daysToSubtract}
-                          onChange={(e) => {
-                            setDaysToSubtract(e.target.value);
-                            setPayDaysError("");
-                          }}
-                          className="w-full rounded-lg border border-slate-600 bg-slate-900 p-2 text-sm text-white focus:border-amber-400 focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="mb-1 block text-[10px] font-bold uppercase text-slate-400">
-                          Staff (Optional)
-                        </label>
-                        <select
-                          value={payingStaff}
-                          onChange={(e) => setPayingStaff(e.target.value)}
-                          className="w-full rounded-lg border border-slate-600 bg-slate-900 p-2 text-sm text-white focus:border-amber-400 focus:outline-none"
-                        >
-                          <option value="">Select staff</option>
-                          <option value="Royal">Royal</option>
-                          <option value="Royal Woman">Royal Woman</option>
-                          <option value="Tope">Tope</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-400">
-                        <Lock className="size-3 text-amber-400" />
-                        Security Confirmation Code
-                      </label>
-                      <input
-                        type="password"
-                        inputMode="numeric"
-                        autoComplete="off"
-                        placeholder="Enter confirmation code"
-                        value={payDaysCode}
-                        onChange={(e) => {
-                          setPayDaysCode(e.target.value);
-                          setPayDaysError("");
-                        }}
-                        className="w-full rounded-lg border border-slate-600 bg-slate-900 p-2 text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
-                      />
-                    </div>
-
-                    <p className="text-xs text-slate-300">
-                      Penalty deduction:{" "}
-                      <span className="font-bold text-emerald-400">
-                        {formatNaira(
-                          Math.max(0, Number(daysToSubtract) || 0) *
-                            overdueBreakdown.dailyPenaltyRate,
-                        )}
-                      </span>{" "}
-                      ({formatNaira(overdueBreakdown.dailyPenaltyRate)}/day)
-                    </p>
-
-                    {payDaysError && (
-                      <p className="text-xs font-medium text-red-400">
-                        {payDaysError}
-                      </p>
-                    )}
-
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        disabled={
-                          payDaysSubmitting ||
-                          overdueBreakdown.maxAddableDays === 0 ||
-                          !payDaysCode.trim()
-                        }
-                        onClick={async () => {
-                          const parsed = Number(daysToSubtract);
-                          if (!Number.isInteger(parsed) || parsed < 1) {
-                            setPayDaysError("Enter a whole number of at least 1 day.");
-                            return;
-                          }
-                          if (!payDaysCode.trim()) {
-                            setPayDaysError("Please enter the security confirmation code.");
-                            return;
-                          }
-                          setPayDaysSubmitting(true);
-                          setPayDaysError("");
-                          try {
-                            const { data } = await API.patch(
-                              `/rentals/${rental._id}/pay-expired-days`,
-                              {
-                                daysPaid: parsed,
-                                staffName: payingStaff,
-                                confirmationCode: payDaysCode.trim(),
-                              },
-                            );
-                            setPaidExpiredDays(data.paidExpiredDays || 0);
-                            setIsPayingDays(false);
-                            setDaysToSubtract("1");
-                            setPayingStaff("");
-                            setPayDaysCode("");
-                            onSuccess?.();
-                          } catch (err: unknown) {
-                            const msg =
-                              (
-                                err as {
-                                  response?: { data?: { message?: string } };
-                                }
-                              )?.response?.data?.message ||
-                              "Failed to subtract paid days.";
-                            setPayDaysError(msg);
-                          } finally {
-                            setPayDaysSubmitting(false);
-                          }
-                        }}
-                        className="flex-1 rounded-lg bg-amber-600 py-2 text-sm font-bold text-white hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        {payDaysSubmitting ? "Saving..." : "Confirm Subtraction"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsPayingDays(false);
-                          setPayDaysCode("");
-                          setPayDaysError("");
-                        }}
-                        className="rounded-lg bg-slate-700 px-4 py-2 text-sm text-slate-200 hover:bg-slate-600"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={overdueBreakdown.maxAddableDays === 0}
-                    onClick={() => setIsPayingDays(true)}
-                    className="w-full rounded-lg border border-amber-500/40 bg-amber-500/15 py-2.5 font-bold text-amber-300 transition hover:bg-amber-500/25 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {overdueBreakdown.maxAddableDays === 0
-                      ? "All Expired Days Marked Paid"
-                      : "Subtract Paid Expired Days"}
-                  </button>
-                )}
+            {rental.isSuspended && (
+              <div className="rounded-lg border border-red-500/40 bg-red-950/40 p-3 text-xs font-bold text-red-300">
+                🚫 Customer Suspended by Admin
+                {rental.suspensionReason ? `: ${rental.suspensionReason}` : ""}
               </div>
             )}
-
             {rental.status !== "EXPIRED" && (
               <button
                 onClick={() => setShowHistory(true)}
@@ -1092,9 +897,9 @@ const RentalDetailsModal: React.FC<Props> = ({
                   }));
                   setIsEditing(true);
                 }}
-                disabled={isAssignDisabled || rental.hasIssue}
+                disabled={isAssignDisabled || rental.hasIssue || rental.isSuspended}
                 className={`flex-1 rounded-lg py-2 font-bold text-white transition-opacity ${
-                  isAssignDisabled || rental.hasIssue
+                  isAssignDisabled || rental.hasIssue || rental.isSuspended
                     ? "cursor-not-allowed bg-slate-800 text-slate-500 opacity-60"
                     : "bg-emerald-600 hover:bg-emerald-500"
                 }`}
@@ -1113,6 +918,7 @@ const RentalDetailsModal: React.FC<Props> = ({
           onClose={() => setShowHistory(false)}
         />
       )}
+    </div>
     </div>
   );
 };
