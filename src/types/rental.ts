@@ -30,6 +30,8 @@ export interface Rental {
 
 export interface SystemSettings {
   lockAllPowerBanks: boolean;
+  lockNormalPowerBanks?: boolean;
+  lockLargePowerBanks?: boolean;
   lockedPowerBanks: string[];
   normalPrice24h: number;
   largePrice48h: number;

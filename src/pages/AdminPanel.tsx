@@ -16,6 +16,7 @@ import {
   X,
   Plus,
   Trash2,
+  Menu,
 } from "lucide-react";
 import { Rental, SystemSettings } from "../types/rental";
 import { formatNaira } from "../utils/powerBankHelpers";
@@ -61,6 +62,7 @@ interface ActionLogItem {
 const AdminPanel: React.FC = () => {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<TabId>("revenue");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(
     null,
   );
@@ -93,6 +95,8 @@ const AdminPanel: React.FC = () => {
   // Settings (Pricing + Power Bank Locks)
   const [settings, setSettings] = useState<SystemSettings>({
     lockAllPowerBanks: false,
+    lockNormalPowerBanks: false,
+    lockLargePowerBanks: false,
     lockedPowerBanks: [],
     normalPrice24h: 500,
     largePrice48h: 1500,
@@ -406,7 +410,49 @@ const AdminPanel: React.FC = () => {
           </div>
         )}
 
-        <div className="mb-6 flex flex-wrap gap-2">
+        {/* Mobile Hamburger Menu */}
+        <div className="mb-4 md:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            className="flex w-full items-center justify-between rounded-xl border border-slate-800 bg-slate-900 px-4 py-3 text-sm font-bold text-white"
+          >
+            <span className="flex items-center gap-2">
+              {tabs.find((t) => t.id === activeTab)?.icon}
+              {tabs.find((t) => t.id === activeTab)?.label}
+            </span>
+            {mobileMenuOpen ? (
+              <X className="h-5 w-5 text-slate-400" />
+            ) : (
+              <Menu className="h-5 w-5 text-slate-400" />
+            )}
+          </button>
+
+          {mobileMenuOpen && (
+            <div className="mt-2 space-y-1 rounded-xl border border-slate-800 bg-slate-900 p-2">
+              {tabs.map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => {
+                    setActiveTab(t.id);
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-xs font-bold transition ${
+                    activeTab === t.id
+                      ? "bg-emerald-600 text-white"
+                      : "text-slate-300 hover:bg-slate-800"
+                  }`}
+                >
+                  {t.icon}
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Desktop Tab Bar */}
+        <div className="mb-6 hidden flex-wrap gap-2 md:flex">
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -526,6 +572,72 @@ const AdminPanel: React.FC = () => {
                   </>
                 )}
               </button>
+            </div>
+
+            <div className="grid gap-3 border-b border-slate-800 pb-4 sm:grid-cols-2">
+              <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950 p-4">
+                <div>
+                  <p className="text-sm font-bold">1–200 (24h Normal)</p>
+                  <p className="text-xs text-slate-400">
+                    Lock or unlock all 1–200 power banks
+                  </p>
+                </div>
+                <button
+                  disabled={savingSettings}
+                  onClick={() =>
+                    saveSettings({
+                      lockNormalPowerBanks: !settings.lockNormalPowerBanks,
+                    })
+                  }
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold ${
+                    settings.lockNormalPowerBanks
+                      ? "bg-red-600 text-white"
+                      : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                  }`}
+                >
+                  {settings.lockNormalPowerBanks ? (
+                    <>
+                      <Lock className="h-3.5 w-3.5" /> Locked
+                    </>
+                  ) : (
+                    <>
+                      <Unlock className="h-3.5 w-3.5" /> Unlocked
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950 p-4">
+                <div>
+                  <p className="text-sm font-bold">250–300 (30,000mAh)</p>
+                  <p className="text-xs text-slate-400">
+                    Lock or unlock all 250–300 power banks
+                  </p>
+                </div>
+                <button
+                  disabled={savingSettings}
+                  onClick={() =>
+                    saveSettings({
+                      lockLargePowerBanks: !settings.lockLargePowerBanks,
+                    })
+                  }
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold ${
+                    settings.lockLargePowerBanks
+                      ? "bg-red-600 text-white"
+                      : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                  }`}
+                >
+                  {settings.lockLargePowerBanks ? (
+                    <>
+                      <Lock className="h-3.5 w-3.5" /> Locked
+                    </>
+                  ) : (
+                    <>
+                      <Unlock className="h-3.5 w-3.5" /> Unlocked
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             <div>

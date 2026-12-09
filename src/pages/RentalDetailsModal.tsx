@@ -362,9 +362,15 @@ const RentalDetailsModal: React.FC<Props> = ({
                   const isLocked =
                     Boolean(settings?.lockAllPowerBanks) ||
                     (pbNum !== null &&
-                      Boolean(
-                        settings?.lockedPowerBanks?.includes(String(pbNum)),
-                      ));
+                      ((pbNum >= 1 &&
+                        pbNum <= 200 &&
+                        Boolean(settings?.lockNormalPowerBanks)) ||
+                        (pbNum >= 250 &&
+                          pbNum <= 300 &&
+                          Boolean(settings?.lockLargePowerBanks)) ||
+                        Boolean(
+                          settings?.lockedPowerBanks?.includes(String(pbNum)),
+                        )));
                   return isLocked ? (
                     <p className="ml-1 text-[10px] font-bold text-red-500">
                       🔒 This Power Bank is currently locked by Admin!
