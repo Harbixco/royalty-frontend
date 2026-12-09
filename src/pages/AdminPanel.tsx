@@ -7,7 +7,6 @@ import {
   BatteryCharging,
   Users,
   UserX,
-  RotateCcw,
   LogOut,
   ArrowLeft,
   Lock,
