@@ -319,23 +319,6 @@ const ExpiredRentals: React.FC = () => {
                   ))}
                 </select>
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-400">
-                  Security Code
-                </label>
-                <input
-                  type="password"
-                  value={payDaysModal.securityCode}
-                  onChange={(e) =>
-                    setPayDaysModal((p) => ({
-                      ...p,
-                      securityCode: e.target.value,
-                    }))
-                  }
-                  placeholder="Enter security code"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                />
-              </div>
               {payDaysModal.error && (
                 <p className="text-xs font-semibold text-red-400">
                   {payDaysModal.error}
@@ -371,13 +354,6 @@ const ExpiredRentals: React.FC = () => {
                     }));
                     return;
                   }
-                  if (!payDaysModal.securityCode.trim()) {
-                    setPayDaysModal((p) => ({
-                      ...p,
-                      error: "Enter security code.",
-                    }));
-                    return;
-                  }
                   setPayDaysModal((p) => ({
                     ...p,
                     submitting: true,
@@ -389,7 +365,6 @@ const ExpiredRentals: React.FC = () => {
                       {
                         daysPaid: daysNum,
                         staffName: payDaysModal.staffName,
-                        securityCode: payDaysModal.securityCode.trim(),
                       },
                     );
                     setPayDaysModal((p) => ({ ...p, isOpen: false }));
