@@ -117,6 +117,10 @@ const AdminPanel: React.FC = () => {
     ],
   });
   const [pbInput, setPbInput] = useState("");
+  const [lockReason, setLockReason] = useState("Damaged / Faulty");
+  const [lockReasonsMap, setLockReasonsMap] = useState<Record<string, string>>(
+    {},
+  );
   const [savingSettings, setSavingSettings] = useState(false);
 
   // Revenue
@@ -812,7 +816,7 @@ const AdminPanel: React.FC = () => {
               <h3 className="mb-2 text-sm font-bold">
                 Lock Individual Power Bank (1–200 or 250–300)
               </h3>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <input
                   type="number"
                   value={pbInput}
@@ -820,10 +824,25 @@ const AdminPanel: React.FC = () => {
                   placeholder="Enter power bank number"
                   className="w-56 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
                 />
+                <select
+                  value={lockReason}
+                  onChange={(e) => setLockReason(e.target.value)}
+                  className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                >
+                  <option value="Damaged / Faulty">Damaged / Faulty</option>
+                  <option value="Under Maintenance">Under Maintenance</option>
+                  <option value="Lost / Missing">Lost / Missing</option>
+                  <option value="Reserved">Reserved</option>
+                  <option value="Other">Other</option>
+                </select>
                 <button
                   onClick={() => {
                     const n = Number(pbInput);
                     if (!Number.isInteger(n) || n < 1 || n > 300) return;
+                    setLockReasonsMap((prev) => ({
+                      ...prev,
+                      [String(n)]: lockReason,
+                    }));
                     handleToggleLockPB(n);
                     setPbInput("");
                   }}
@@ -845,7 +864,11 @@ const AdminPanel: React.FC = () => {
                       onClick={() => handleToggleLockPB(Number(pb))}
                       className="flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-bold text-red-300 hover:bg-red-500/20"
                     >
-                      <Lock className="h-3 w-3" /> #{pb} ×
+                      <Lock className="h-3 w-3" /> #{pb}
+                      {lockReasonsMap[String(pb)]
+                        ? ` (${lockReasonsMap[String(pb)]})`
+                        : ""}{" "}
+                      ×
                     </button>
                   ))
                 )}
@@ -1160,14 +1183,19 @@ const AdminPanel: React.FC = () => {
                 className="mb-4 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
               />
               <div className="divide-y divide-slate-800">
-                {customers.map((c: any) => (
+                {customers.map((c: any, idx: number) => (
                   <div
                     key={c.phoneNumber}
                     className="flex items-center justify-between py-3"
                   >
-                    <div>
-                      <p className="font-bold">{c.customerName}</p>
-                      <p className="text-xs text-slate-400">{c.phoneNumber}</p>
+                    <div className="flex items-center gap-3">
+                      <span className="w-7 text-xs font-bold text-slate-500">
+                        {idx + 1}.
+                      </span>
+                      <div>
+                        <p className="font-bold">{c.customerName}</p>
+                        <p className="text-xs text-slate-400">{c.phoneNumber}</p>
+                      </div>
                     </div>
                     <button
                       onClick={() =>

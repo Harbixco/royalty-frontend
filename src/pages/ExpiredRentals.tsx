@@ -37,7 +37,7 @@ const ExpiredRentals: React.FC = () => {
   }>({
     isOpen: false,
     rental: null,
-    daysPaid: "1",
+    daysPaid: "",
     staffName: "",
     securityCode: "",
     error: "",
@@ -245,7 +245,7 @@ const ExpiredRentals: React.FC = () => {
                       setPayDaysModal({
                         isOpen: true,
                         rental: r,
-                        daysPaid: "1",
+                        daysPaid: "",
                         staffName: "",
                         securityCode: "",
                         error: "",
@@ -293,6 +293,7 @@ const ExpiredRentals: React.FC = () => {
                 <input
                   type="number"
                   min={1}
+                  placeholder="Enter days"
                   value={payDaysModal.daysPaid}
                   onChange={(e) =>
                     setPayDaysModal((p) => ({ ...p, daysPaid: e.target.value }))
