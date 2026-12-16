@@ -945,7 +945,10 @@ const AdminPanel: React.FC = () => {
                             const next = [...(settings.normalPenaltyTiers || [])];
                             next[idx] = {
                               ...tier,
-                              endHour: Number(e.target.value) || 1,
+                              endHour:
+                                e.target.value === ""
+                                  ? 0
+                                  : Number(e.target.value),
                             };
                             setSettings((p) => ({
                               ...p,
@@ -1040,7 +1043,10 @@ const AdminPanel: React.FC = () => {
                             const next = [...(settings.largePenaltyTiers || [])];
                             next[idx] = {
                               ...tier,
-                              endHour: Number(e.target.value) || 1,
+                              endHour:
+                                e.target.value === ""
+                                  ? 0
+                                  : Number(e.target.value),
                             };
                             setSettings((p) => ({
                               ...p,
