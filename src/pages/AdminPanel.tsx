@@ -415,6 +415,24 @@ const AdminPanel: React.FC = () => {
       </header>
 
       <main className="mx-auto max-w-6xl p-4 sm:p-8">
+        {revenueData?.overdueTwoDaysPlus?.length > 0 && (
+          <div className="mb-4 rounded-xl border border-red-500/40 bg-red-950/40 p-4 text-sm text-red-200">
+            <p className="font-bold text-red-300">
+              ⚠️ Expired 2+ Days Alert ({revenueData.overdueTwoDaysPlus.length})
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {revenueData.overdueTwoDaysPlus.map((c: any) => (
+                <span
+                  key={`${c.powerBankNumber}-${c.customerName}`}
+                  className="rounded-lg border border-red-500/30 bg-red-900/40 px-2.5 py-1 text-xs font-semibold text-red-100"
+                >
+                  {c.customerName} (#{c.powerBankNumber} • {c.overdueDays}d)
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
         {toast && (
           <div
             className={`mb-4 rounded-xl border px-4 py-3 text-sm font-semibold ${
