@@ -125,6 +125,9 @@ const AdminPanel: React.FC = () => {
   const [revDate, setRevDate] = useState(todayStr);
   const [revMonth, setRevMonth] = useState(monthStr);
   const [revenueData, setRevenueData] = useState<any>(null);
+  const [inventoryModal, setInventoryModal] = useState<
+    "available" | "rented" | "overdue" | null
+  >(null);
 
   // Staff
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
@@ -511,8 +514,64 @@ const AdminPanel: React.FC = () => {
               </div>
             </div>
 
+            {revenueData?.inventory && (
+              <div className="grid grid-cols-2 gap-4">
+                <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+                  <BatteryCharging className="h-5 w-5 text-slate-400" />
+                  <p className="mt-3 text-3xl font-black text-white">
+                    {revenueData.inventory.totalCount}
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-slate-400">
+                    Total Power Banks
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setInventoryModal("available")}
+                  className="rounded-2xl border border-slate-800 bg-slate-900 p-5 text-left transition hover:border-emerald-500/50 hover:bg-slate-800/80"
+                >
+                  <BatteryCharging className="h-5 w-5 text-emerald-400" />
+                  <p className="mt-3 text-3xl font-black text-emerald-400">
+                    {revenueData.inventory.availableNumbers?.length ?? 0}
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-slate-400">
+                    Available (Tap to view)
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setInventoryModal("rented")}
+                  className="rounded-2xl border border-slate-800 bg-slate-900 p-5 text-left transition hover:border-blue-500/50 hover:bg-slate-800/80"
+                >
+                  <Users className="h-5 w-5 text-blue-400" />
+                  <p className="mt-3 text-3xl font-black text-blue-400">
+                    {revenueData.inventory.rented?.length ?? 0}
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-slate-400">
+                    Currently Rented (Tap to view)
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setInventoryModal("overdue")}
+                  className="rounded-2xl border border-slate-800 bg-slate-900 p-5 text-left transition hover:border-red-500/50 hover:bg-slate-800/80"
+                >
+                  <UserX className="h-5 w-5 text-red-400" />
+                  <p className="mt-3 text-3xl font-black text-red-400">
+                    {revenueData.inventory.overdue?.length ?? 0}
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-slate-400">
+                    Overdue (Tap to view)
+                  </p>
+                </button>
+              </div>
+            )}
+
             {revenueData && (
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-4 md:grid-cols-3">
                 <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
                   <p className="text-xs font-bold uppercase text-slate-400">
                     Daily Total ({revDate})
@@ -526,6 +585,25 @@ const AdminPanel: React.FC = () => {
                     </span>
                     <span>
                       Penalties: {formatNaira(revenueData.daily?.expireFees || 0)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+                  <p className="text-xs font-bold uppercase text-slate-400">
+                    Weekly Total (7 Days)
+                  </p>
+                  <p className="mt-2 text-3xl font-black text-amber-400">
+                    {formatNaira(revenueData.weekly?.totalRevenue || 0)}
+                  </p>
+                  <div className="mt-3 flex gap-4 text-xs text-slate-400">
+                    <span>
+                      Rentals:{" "}
+                      {formatNaira(revenueData.weekly?.rentalFees || 0)}
+                    </span>
+                    <span>
+                      Penalties:{" "}
+                      {formatNaira(revenueData.weekly?.expireFees || 0)}
                     </span>
                   </div>
                 </div>
@@ -547,6 +625,64 @@ const AdminPanel: React.FC = () => {
                       {formatNaira(revenueData.monthly?.expireFees || 0)}
                     </span>
                   </div>
+                </div>
+              </div>
+            )}
+
+            {inventoryModal && revenueData?.inventory && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+                <div className="max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900 p-6 text-white">
+                  <div className="mb-4 flex items-center justify-between">
+                    <h3 className="text-base font-bold capitalize">
+                      {inventoryModal === "available"
+                        ? "Available Power Banks"
+                        : inventoryModal === "rented"
+                          ? "Currently Rented Power Banks"
+                          : "Overdue Power Banks"}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setInventoryModal(null)}
+                      className="rounded-lg bg-slate-800 p-1.5 text-slate-400 hover:text-white"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  {inventoryModal === "available" ? (
+                    <div className="flex flex-wrap gap-2">
+                      {(revenueData.inventory.availableNumbers || []).map(
+                        (num: number) => (
+                          <span
+                            key={num}
+                            className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-300"
+                          >
+                            #{num}
+                          </span>
+                        ),
+                      )}
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-800">
+                      {(
+                        (inventoryModal === "rented"
+                          ? revenueData.inventory.rented
+                          : revenueData.inventory.overdue) || []
+                      ).map((item: any) => (
+                        <div
+                          key={item.powerBankNumber}
+                          className="flex items-center justify-between py-2.5 text-sm"
+                        >
+                          <span className="font-bold text-white">
+                            #{item.powerBankNumber}
+                          </span>
+                          <span className="text-xs text-slate-400">
+                            {item.customerName}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             )}
