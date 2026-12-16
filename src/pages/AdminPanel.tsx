@@ -16,8 +16,9 @@ import {
   Plus,
   Trash2,
   Menu,
+  MessageSquare,
 } from "lucide-react";
-import { Rental, SystemSettings, PenaltyTier } from "../types/rental";
+import { SystemSettings, PenaltyTier } from "../types/rental";
 import { formatNaira } from "../utils/powerBankHelpers";
 
 const BASE_URL =
@@ -30,7 +31,7 @@ type TabId =
   | "pricing"
   | "staff"
   | "customers"
-  | "overrides";
+  | "sms";
 
 interface StaffMember {
   _id: string;
@@ -47,15 +48,6 @@ interface DeleteRequestItem {
   requestedBy: string;
   reason?: string;
   createdAt: string;
-}
-
-interface ActionLogItem {
-  _id: string;
-  actionType: string;
-  description: string;
-  staffName: string;
-  createdAt: string;
-  reversed?: boolean;
 }
 
 const AdminPanel: React.FC = () => {
@@ -142,10 +134,7 @@ const AdminPanel: React.FC = () => {
   const [customers, setCustomers] = useState<any[]>([]);
   const [deleteRequests, setDeleteRequests] = useState<DeleteRequestItem[]>([]);
 
-  // Overrides (Expired + Recent Actions)
-  const [expiredRentals, setExpiredRentals] = useState<Rental[]>([]);
-  const [payDaysMap, setPayDaysMap] = useState<Record<string, string>>({});
-  const [recentActions, setRecentActions] = useState<ActionLogItem[]>([]);
+  const [smsLogs, setSmsLogs] = useState<any[]>([]);
 
   useEffect(() => {
     const token = localStorage.getItem("adminPanelToken");
@@ -198,14 +187,10 @@ const AdminPanel: React.FC = () => {
     }
   }, [adminApi, customerSearch, handleAuthError]);
 
-  const loadOverrides = useCallback(async () => {
+  const loadSmsLogs = useCallback(async () => {
     try {
-      const [expRes, actRes] = await Promise.all([
-        adminApi().get("/expired"),
-        adminApi().get("/recent-actions"),
-      ]);
-      setExpiredRentals(expRes.data || []);
-      setRecentActions(actRes.data || []);
+      const res = await adminApi().get("/sms-logs");
+      setSmsLogs(res.data || []);
     } catch (err) {
       handleAuthError(err);
     }
@@ -219,13 +204,13 @@ const AdminPanel: React.FC = () => {
     if (activeTab === "revenue") loadRevenue();
     if (activeTab === "staff") loadStaff();
     if (activeTab === "customers") loadCustomersAndDeletes();
-    if (activeTab === "overrides") loadOverrides();
+    if (activeTab === "sms") loadSmsLogs();
   }, [
     activeTab,
     loadRevenue,
     loadStaff,
     loadCustomersAndDeletes,
-    loadOverrides,
+    loadSmsLogs,
   ]);
 
   useEffect(() => {
@@ -330,38 +315,6 @@ const AdminPanel: React.FC = () => {
     }
   };
 
-  const handlePayExpiredDays = async (rentalId: string) => {
-    const daysPaid = Number(payDaysMap[rentalId] || "1");
-    if (!Number.isInteger(daysPaid) || daysPaid < 1) {
-      showToast("err", "Enter at least 1 day.");
-      return;
-    }
-    try {
-      await adminApi().patch(`/rentals/${rentalId}/pay-expired-days`, {
-        daysPaid,
-        staffName: "Admin",
-      });
-      loadOverrides();
-      showToast("ok", `Subtracted ${daysPaid} paid expired day(s).`);
-    } catch (err: any) {
-      if (!handleAuthError(err)) {
-        showToast("err", err?.response?.data?.message || "Failed to pay days.");
-      }
-    }
-  };
-
-  const handleReverseAction = async (actionId: string) => {
-    try {
-      await adminApi().post(`/recent-actions/${actionId}/reverse`);
-      loadOverrides();
-      showToast("ok", "Action reversed.");
-    } catch (err: any) {
-      if (!handleAuthError(err)) {
-        showToast("err", err?.response?.data?.message || "Reverse failed.");
-      }
-    }
-  };
-
   const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
     { id: "revenue", label: "Revenue", icon: <DollarSign className="h-4 w-4" /> },
     {
@@ -375,6 +328,11 @@ const AdminPanel: React.FC = () => {
       id: "customers",
       label: `Customers${deleteRequests.length > 0 ? ` (${deleteRequests.length})` : ""}`,
       icon: <UserX className="h-4 w-4" />,
+    },
+    {
+      id: "sms",
+      label: "SMS History",
+      icon: <MessageSquare className="h-4 w-4" />,
     },
   ];
 
@@ -1225,93 +1183,66 @@ const AdminPanel: React.FC = () => {
           </div>
         )}
 
-        {/* OVERRIDES TAB */}
-        {activeTab === "overrides" && (
-          <div className="grid gap-6 lg:grid-cols-2">
-            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-              <h2 className="mb-3 text-sm font-bold text-amber-300">
-                Subtract Paid Expired Days
-              </h2>
+        {/* SMS HISTORY TAB */}
+        {activeTab === "sms" && (
+          <div className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold">SMS History</h2>
+              <button
+                type="button"
+                onClick={loadSmsLogs}
+                className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-300 hover:bg-slate-700"
+              >
+                Refresh
+              </button>
+            </div>
+            {smsLogs.length === 0 ? (
+              <p className="text-xs text-slate-500">No SMS records yet.</p>
+            ) : (
               <div className="divide-y divide-slate-800">
-                {expiredRentals.length === 0 ? (
-                  <p className="text-xs text-slate-500">No expired rentals.</p>
-                ) : (
-                  expiredRentals.map((r) => (
-                    <div
-                      key={r._id}
-                      className="flex flex-wrap items-center justify-between gap-2 py-3"
-                    >
-                      <div>
-                        <p className="text-sm font-bold">{r.customerName}</p>
-                        <p className="text-xs text-slate-400">
-                          PB #{r.powerBankNumber} • Paid days:{" "}
-                          {r.paidExpiredDays || 0}
-                        </p>
-                      </div>
+                {smsLogs.map((log: any) => (
+                  <div key={log._id} className="space-y-1 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <input
-                          type="number"
-                          min={1}
-                          value={payDaysMap[r._id] || "1"}
-                          onChange={(e) =>
-                            setPayDaysMap((prev) => ({
-                              ...prev,
-                              [r._id]: e.target.value,
-                            }))
-                          }
-                          className="w-16 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
-                        />
-                        <button
-                          onClick={() => handlePayExpiredDays(r._id)}
-                          className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-500"
-                        >
-                          Pay Days
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-              <h2 className="mb-3 text-sm font-bold text-blue-300">
-                Today&apos;s Recent Actions (Reverse)
-              </h2>
-              <div className="divide-y divide-slate-800">
-                {recentActions.length === 0 ? (
-                  <p className="text-xs text-slate-500">No actions today.</p>
-                ) : (
-                  recentActions.map((a) => (
-                    <div
-                      key={a._id}
-                      className="flex items-center justify-between gap-2 py-3"
-                    >
-                      <div>
-                        <p className="text-xs font-bold">{a.description}</p>
-                        <p className="text-[11px] text-slate-400">
-                          {a.actionType} • {a.staffName}
-                        </p>
-                      </div>
-                      {a.reversed ? (
-                        <span className="text-xs font-bold text-slate-500">
-                          Reversed
+                        <span className="text-sm font-bold text-white">
+                          {log.customerName || log.to}
                         </span>
-                      ) : (
-                        <button
-                          onClick={() => handleReverseAction(a._id)}
-                          className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-500"
+                        {log.powerBankNumber && (
+                          <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-300">
+                            #{log.powerBankNumber}
+                          </span>
+                        )}
+                        <span className="rounded bg-blue-500/10 px-2 py-0.5 text-[10px] font-bold text-blue-300">
+                          {log.smsType || "GENERAL"}
+                        </span>
+                        <span
+                          className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                            log.status === "SENT"
+                              ? "bg-emerald-500/10 text-emerald-300"
+                              : "bg-red-500/10 text-red-300"
+                          }`}
                         >
-                          Reverse
-                        </button>
-                      )}
+                          {log.status}
+                        </span>
+                      </div>
+                      <span className="text-[11px] text-slate-400">
+                        {new Date(log.createdAt).toLocaleString()}
+                      </span>
                     </div>
-                  ))
-                )}
+                    <p className="text-xs text-slate-300">{log.message}</p>
+                    <p className="text-[11px] text-slate-500">To: {log.to}</p>
+                    {log.error && (
+                      <p className="text-[11px] text-red-400">
+                        Error: {log.error}
+                      </p>
+                    )}
+                  </div>
+                ))}
               </div>
-            </div>
+            )}
           </div>
         )}
+
       </main>
     </div>
   );
