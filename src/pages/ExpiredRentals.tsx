@@ -26,6 +26,24 @@ const ExpiredRentals: React.FC = () => {
     "Tope",
   ]);
 
+  const [payDaysModal, setPayDaysModal] = useState<{
+    isOpen: boolean;
+    rental: Rental | null;
+    daysPaid: string;
+    staffName: string;
+    securityCode: string;
+    error: string;
+    submitting: boolean;
+  }>({
+    isOpen: false,
+    rental: null,
+    daysPaid: "1",
+    staffName: "",
+    securityCode: "",
+    error: "",
+    submitting: false,
+  });
+
   const [returnConfirm, setReturnConfirm] = useState<{
     isOpen: boolean;
     id: string | null;
@@ -224,6 +242,23 @@ const ExpiredRentals: React.FC = () => {
                   <button
                     type="button"
                     onClick={() =>
+                      setPayDaysModal({
+                        isOpen: true,
+                        rental: r,
+                        daysPaid: "1",
+                        staffName: "",
+                        securityCode: "",
+                        error: "",
+                        submitting: false,
+                      })
+                    }
+                    className="rounded-lg bg-amber-100 px-3 py-2 text-xs font-bold text-amber-700 transition-colors hover:bg-amber-600 hover:text-white"
+                  >
+                    Pay Days
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
                       setReturnConfirm({
                         isOpen: true,
                         id: r._id,
@@ -238,6 +273,143 @@ const ExpiredRentals: React.FC = () => {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {payDaysModal.isOpen && payDaysModal.rental && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-6 text-white">
+            <h3 className="text-base font-bold text-amber-300">
+              Subtract Paid Expired Days
+            </h3>
+            <p className="text-xs text-slate-400">
+              Customer: <strong className="text-white">{payDaysModal.rental.customerName}</strong>
+            </p>
+            <div className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-400">
+                  Days Paid
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={payDaysModal.daysPaid}
+                  onChange={(e) =>
+                    setPayDaysModal((p) => ({ ...p, daysPaid: e.target.value }))
+                  }
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-400">
+                  Staff
+                </label>
+                <select
+                  value={payDaysModal.staffName}
+                  onChange={(e) =>
+                    setPayDaysModal((p) => ({ ...p, staffName: e.target.value }))
+                  }
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                >
+                  <option value="">Select Staff</option>
+                  {activeStaff.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-400">
+                  Security Code
+                </label>
+                <input
+                  type="password"
+                  value={payDaysModal.securityCode}
+                  onChange={(e) =>
+                    setPayDaysModal((p) => ({
+                      ...p,
+                      securityCode: e.target.value,
+                    }))
+                  }
+                  placeholder="Enter security code"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                />
+              </div>
+              {payDaysModal.error && (
+                <p className="text-xs font-semibold text-red-400">
+                  {payDaysModal.error}
+                </p>
+              )}
+            </div>
+            <div className="flex gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setPayDaysModal((p) => ({ ...p, isOpen: false }))
+                }
+                className="flex-1 rounded-lg bg-slate-700 py-2 text-xs font-bold text-slate-200 hover:bg-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={payDaysModal.submitting}
+                onClick={async () => {
+                  const daysNum = Number(payDaysModal.daysPaid);
+                  if (!Number.isInteger(daysNum) || daysNum < 1) {
+                    setPayDaysModal((p) => ({
+                      ...p,
+                      error: "Enter at least 1 day.",
+                    }));
+                    return;
+                  }
+                  if (!payDaysModal.staffName) {
+                    setPayDaysModal((p) => ({
+                      ...p,
+                      error: "Select a staff member.",
+                    }));
+                    return;
+                  }
+                  if (!payDaysModal.securityCode.trim()) {
+                    setPayDaysModal((p) => ({
+                      ...p,
+                      error: "Enter security code.",
+                    }));
+                    return;
+                  }
+                  setPayDaysModal((p) => ({
+                    ...p,
+                    submitting: true,
+                    error: "",
+                  }));
+                  try {
+                    await API.patch(
+                      `/rentals/${payDaysModal.rental!._id}/pay-expired-days`,
+                      {
+                        daysPaid: daysNum,
+                        staffName: payDaysModal.staffName,
+                        securityCode: payDaysModal.securityCode.trim(),
+                      },
+                    );
+                    setPayDaysModal((p) => ({ ...p, isOpen: false }));
+                    window.location.reload();
+                  } catch (err: any) {
+                    setPayDaysModal((p) => ({
+                      ...p,
+                      submitting: false,
+                      error:
+                        err?.response?.data?.message ||
+                        "Failed to subtract paid days.",
+                    }));
+                  }
+                }}
+                className="flex-1 rounded-lg bg-amber-600 py-2 text-xs font-bold text-white hover:bg-amber-500 disabled:opacity-50"
+              >
+                {payDaysModal.submitting ? "Saving..." : "Confirm"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
