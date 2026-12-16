@@ -106,7 +106,24 @@ const Login: React.FC = () => {
           </button>
         </form>
 
-        <div className="mt-6 border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
+        <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-left text-xs text-slate-600">
+          <p className="font-bold text-slate-800">
+            About Royalty Store, Video &amp; Music Enterprise
+          </p>
+          <p className="mt-1 leading-relaxed">
+            We provide reliable <strong>Power Bank Rental Services</strong>{" "}
+            (24-hour Standard &amp; 48-hour 30,000mAh high-capacity power banks),{" "}
+            <strong>Phone Accessories</strong>, <strong>Stationery</strong>, and{" "}
+            <strong>POS Operations</strong> in Ilawe, Ekiti State.
+          </p>
+          <ul className="mt-2 list-disc space-y-0.5 pl-4 text-[11px] text-slate-600">
+            <li>24-Hour Power Bank Rental (₦500)</li>
+            <li>48-Hour 30,000mAh Power Bank Rental (₦1,500)</li>
+            <li>Phone Accessories, Stationery &amp; POS Services</li>
+          </ul>
+        </div>
+
+        <div className="mt-4 border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
           <p className="font-semibold text-slate-700">
             Royalty Store, Video and Music Enterprise
           </p>
