@@ -39,6 +39,7 @@ export interface SystemSettings {
   lockNormalPowerBanks?: boolean;
   lockLargePowerBanks?: boolean;
   lockedPowerBanks: string[];
+  lockedPowerBankReasons?: Record<string, string>;
   normalPrice24h: number;
   largePrice48h: number;
   penaltyTier1: number;

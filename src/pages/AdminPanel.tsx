@@ -148,7 +148,12 @@ const AdminPanel: React.FC = () => {
   const loadSettings = useCallback(async () => {
     try {
       const res = await adminApi().get("/settings");
-      if (res.data) setSettings(res.data);
+      if (res.data) {
+        setSettings(res.data);
+        if (res.data.lockedPowerBankReasons) {
+          setLockReasonsMap(res.data.lockedPowerBankReasons);
+        }
+      }
     } catch (err) {
       handleAuthError(err);
     }
@@ -238,7 +243,10 @@ const AdminPanel: React.FC = () => {
     }
   };
 
-  const handleToggleLockPB = (pbNum: number) => {
+  const handleToggleLockPB = (
+    pbNum: number,
+    reasonsOverride?: Record<string, string>,
+  ) => {
     const pbStr = String(pbNum);
     const exists = settings.lockedPowerBanks.includes(pbStr);
     const next = exists
@@ -246,7 +254,15 @@ const AdminPanel: React.FC = () => {
       : [...settings.lockedPowerBanks, pbStr].sort(
           (a, b) => Number(a) - Number(b),
         );
-    saveSettings({ lockedPowerBanks: next });
+    const nextReasons = { ...(reasonsOverride || lockReasonsMap) };
+    if (exists) {
+      delete nextReasons[pbStr];
+      setLockReasonsMap(nextReasons);
+    }
+    saveSettings({
+      lockedPowerBanks: next,
+      lockedPowerBankReasons: nextReasons,
+    });
   };
 
   const handleAddStaff = async (e: React.FormEvent) => {
@@ -832,11 +848,12 @@ const AdminPanel: React.FC = () => {
                   onClick={() => {
                     const n = Number(pbInput);
                     if (!Number.isInteger(n) || n < 1 || n > 300) return;
-                    setLockReasonsMap((prev) => ({
-                      ...prev,
+                    const nextReasons = {
+                      ...lockReasonsMap,
                       [String(n)]: lockReason,
-                    }));
-                    handleToggleLockPB(n);
+                    };
+                    setLockReasonsMap(nextReasons);
+                    handleToggleLockPB(n, nextReasons);
                     setPbInput("");
                   }}
                   className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500"
