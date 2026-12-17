@@ -610,6 +610,10 @@ const AdminPanel: React.FC = () => {
                       Penalties: {formatNaira(revenueData.daily?.expireFees || 0)}
                     </span>
                   </div>
+                  <div className="mt-2 flex gap-4 text-[11px] font-semibold text-slate-300">
+                    <span>20,000mAh: {revenueData.daily?.normalCount ?? 0}</span>
+                    <span>30,000mAh: {revenueData.daily?.largeCount ?? 0}</span>
+                  </div>
                 </div>
 
                 <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
@@ -629,6 +633,10 @@ const AdminPanel: React.FC = () => {
                       {formatNaira(revenueData.weekly?.expireFees || 0)}
                     </span>
                   </div>
+                  <div className="mt-2 flex gap-4 text-[11px] font-semibold text-slate-300">
+                    <span>20,000mAh: {revenueData.weekly?.normalCount ?? 0}</span>
+                    <span>30,000mAh: {revenueData.weekly?.largeCount ?? 0}</span>
+                  </div>
                 </div>
 
                 <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
@@ -647,6 +655,10 @@ const AdminPanel: React.FC = () => {
                       Penalties:{" "}
                       {formatNaira(revenueData.monthly?.expireFees || 0)}
                     </span>
+                  </div>
+                  <div className="mt-2 flex gap-4 text-[11px] font-semibold text-slate-300">
+                    <span>20,000mAh: {revenueData.monthly?.normalCount ?? 0}</span>
+                    <span>30,000mAh: {revenueData.monthly?.largeCount ?? 0}</span>
                   </div>
                 </div>
               </div>
