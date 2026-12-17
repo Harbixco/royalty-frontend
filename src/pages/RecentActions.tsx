@@ -79,7 +79,6 @@ const RecentActions: React.FC = () => {
   const [actionToReverse, setActionToReverse] = useState<ActionLogItem | null>(
     null,
   );
-  const [confirmationCode, setConfirmationCode] = useState<string>("");
   const [reverseError, setReverseError] = useState<string>("");
   const [reversingId, setReversingId] = useState<string | null>(null);
 
@@ -103,14 +102,12 @@ const RecentActions: React.FC = () => {
 
   const openReverseModal = (item: ActionLogItem) => {
     setActionToReverse(item);
-    setConfirmationCode("");
     setReverseError("");
   };
 
   const closeReverseModal = () => {
     if (reversingId) return;
     setActionToReverse(null);
-    setConfirmationCode("");
     setReverseError("");
   };
 
@@ -126,7 +123,6 @@ const RecentActions: React.FC = () => {
       await API.post(`/rentals/recent-actions/${target._id}/reverse`);
       toast.success("Action reversed to its initial state");
       setActionToReverse(null);
-      setConfirmationCode("");
       await fetchRecentActions();
     } catch (err: unknown) {
       const msg =
@@ -315,7 +311,7 @@ const RecentActions: React.FC = () => {
               </button>
               <button
                 type="submit"
-                disabled={!!reversingId || !confirmationCode.trim()}
+                disabled={!!reversingId}
                 className="flex-1 rounded-lg bg-amber-600 py-2.5 text-sm font-bold text-white hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {reversingId ? "Reversing..." : "Yes, Reverse"}
