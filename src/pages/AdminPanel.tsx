@@ -845,7 +845,7 @@ const AdminPanel: React.FC = () => {
                 </button>
               </div>
 
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="mt-4 flex flex-col gap-2">
                 {settings.lockedPowerBanks.length === 0 ? (
                   <p className="text-xs text-slate-500">
                     No individual power banks locked.
@@ -855,13 +855,16 @@ const AdminPanel: React.FC = () => {
                     <button
                       key={pb}
                       onClick={() => setUnlockConfirmPb(Number(pb))}
-                      className="flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-bold text-red-300 hover:bg-red-500/20"
+                      className="flex items-center justify-between rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-bold text-red-300 hover:bg-red-500/20"
                     >
-                      <Lock className="h-3 w-3" /> #{pb}
-                      {lockReasonsMap[String(pb)]
-                        ? ` (${lockReasonsMap[String(pb)]})`
-                        : ""}{" "}
-                      ×
+                      <span className="flex items-center gap-2">
+                        <Lock className="h-3.5 w-3.5" />
+                        {lockReasonsMap[String(pb)]
+                          ? `${lockReasonsMap[String(pb)]} — `
+                          : ""}
+                        #{pb}
+                      </span>
+                      <span>Unlock ×</span>
                     </button>
                   ))
                 )}

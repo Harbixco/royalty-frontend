@@ -133,6 +133,9 @@ const RentalDetailsModal: React.FC<Props> = ({
     signature: rental.signature,
   });
   const [showHistory, setShowHistory] = useState(false);
+  const [contactChoiceNumber, setContactChoiceNumber] = useState<string | null>(
+    null,
+  );
   const [activeStaff, setActiveStaff] = useState<string[]>([
     "Royal",
     "Royal Woman",
@@ -723,25 +726,27 @@ const RentalDetailsModal: React.FC<Props> = ({
                 </p>
                 <p>
                   <strong>WhatsApp:</strong>{" "}
-                  <a
-                    href={getWhatsAppLink(rental.phoneNumber)}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <button
+                    type="button"
+                    onClick={() => setContactChoiceNumber(rental.phoneNumber)}
                     className="text-emerald-400 hover:underline"
                   >
                     {rental.phoneNumber}
-                  </a>
+                  </button>
                 </p>
                 <p className="col-span-2">
                   <strong>Calling Number:</strong>{" "}
                   {rental.callingNumber &&
                   rental.callingNumber.trim() !== "" ? (
-                    <a
-                      href={`tel:${rental.callingNumber}`}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setContactChoiceNumber(rental.callingNumber || "")
+                      }
                       className="text-emerald-400 hover:underline"
                     >
                       {rental.callingNumber}
-                    </a>
+                    </button>
                   ) : (
                     <span className="italic text-slate-500">Not provided</span>
                   )}
@@ -953,6 +958,44 @@ const RentalDetailsModal: React.FC<Props> = ({
           allRentals={allRentals}
           onClose={() => setShowHistory(false)}
         />
+      )}
+
+      {contactChoiceNumber && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-xs space-y-4 rounded-2xl border border-slate-700 bg-slate-900 p-5 text-white shadow-2xl">
+            <h3 className="text-base font-bold text-white">
+              Contact {contactChoiceNumber}
+            </h3>
+            <p className="text-xs text-slate-400">
+              Choose how you want to reach this number:
+            </p>
+            <div className="flex flex-col gap-2">
+              <a
+                href={getWhatsAppLink(contactChoiceNumber)}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setContactChoiceNumber(null)}
+                className="w-full rounded-xl bg-emerald-600 py-2.5 text-center text-xs font-bold text-white hover:bg-emerald-500"
+              >
+                Open WhatsApp
+              </a>
+              <a
+                href={`tel:${contactChoiceNumber}`}
+                onClick={() => setContactChoiceNumber(null)}
+                className="w-full rounded-xl bg-blue-600 py-2.5 text-center text-xs font-bold text-white hover:bg-blue-500"
+              >
+                Call Number
+              </a>
+              <button
+                type="button"
+                onClick={() => setContactChoiceNumber(null)}
+                className="w-full rounded-xl bg-slate-800 py-2.5 text-xs font-bold text-slate-300 hover:bg-slate-700"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
     </div>
