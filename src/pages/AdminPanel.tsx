@@ -1288,6 +1288,9 @@ const AdminPanel: React.FC = () => {
             </h3>
             <p className="text-xs text-slate-300">
               Are you sure you want to unlock Power Bank #{unlockConfirmPb}?
+              {lockReasonsMap[String(unlockConfirmPb)]
+                ? ` (Locked reason: ${lockReasonsMap[String(unlockConfirmPb)]})`
+                : ""}
             </p>
             <div className="flex gap-2">
               <button

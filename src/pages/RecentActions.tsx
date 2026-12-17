@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Clock,
   AlertTriangle,
-  Lock,
 } from "lucide-react";
 
 type ActionType =
@@ -119,20 +118,12 @@ const RecentActions: React.FC = () => {
     e?.preventDefault();
     if (!actionToReverse) return;
 
-    const trimmedCode = confirmationCode.trim();
-    if (!trimmedCode) {
-      setReverseError("Please enter the security confirmation code.");
-      return;
-    }
-
     const target = actionToReverse;
     setReversingId(target._id);
     setReverseError("");
 
     try {
-      await API.post(`/rentals/recent-actions/${target._id}/reverse`, {
-        confirmationCode: trimmedCode,
-      });
+      await API.post(`/rentals/recent-actions/${target._id}/reverse`);
       toast.success("Action reversed to its initial state");
       setActionToReverse(null);
       setConfirmationCode("");
@@ -307,38 +298,11 @@ const RecentActions: React.FC = () => {
               {actionToReverse.description}
             </p>
 
-            <div className="mt-4 space-y-1.5">
-              <label
-                htmlFor="reverse-confirmation-code"
-                className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-300"
-              >
-                <Lock className="size-3.5 text-amber-400" />
-                Security Confirmation Code
-              </label>
-              <input
-                id="reverse-confirmation-code"
-                type="password"
-                inputMode="numeric"
-                autoFocus
-                autoComplete="off"
-                placeholder="Enter confirmation code"
-                value={confirmationCode}
-                onChange={(e) => {
-                  setConfirmationCode(e.target.value);
-                  if (reverseError) setReverseError("");
-                }}
-                className={`w-full rounded-xl border bg-slate-950 p-3 text-sm text-white placeholder:text-slate-500 focus:outline-none ${
-                  reverseError
-                    ? "border-red-500 focus:border-red-400"
-                    : "border-slate-700 focus:border-amber-500"
-                }`}
-              />
-              {reverseError && (
-                <p className="text-xs font-semibold text-red-400">
-                  {reverseError}
-                </p>
-              )}
-            </div>
+            {reverseError && (
+              <p className="mt-3 text-xs font-semibold text-red-400">
+                {reverseError}
+              </p>
+            )}
 
             <div className="mt-6 flex gap-3">
               <button
