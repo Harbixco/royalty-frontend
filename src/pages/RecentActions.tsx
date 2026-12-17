@@ -4,6 +4,7 @@ import toast, { Toaster } from "react-hot-toast";
 import {
   RotateCcw,
   RefreshCw,
+  Search,
   CheckCircle2,
   Clock,
   AlertTriangle,
@@ -81,6 +82,7 @@ const RecentActions: React.FC = () => {
   );
   const [reverseError, setReverseError] = useState<string>("");
   const [reversingId, setReversingId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState<string>("");
 
   const fetchRecentActions = async () => {
     setLoading(true);
@@ -168,6 +170,17 @@ const RecentActions: React.FC = () => {
         </button>
       </div>
 
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-500" />
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search by customer name, phone, or power bank #..."
+          className="w-full rounded-xl border border-slate-800 bg-slate-900 py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
+        />
+      </div>
+
       {loading && actions.length === 0 ? (
         <div className="flex items-center gap-2 py-12 text-slate-400">
           <RefreshCw className="size-4 animate-spin" />
@@ -180,7 +193,18 @@ const RecentActions: React.FC = () => {
         </div>
       ) : (
         <div className="space-y-3">
-          {actions.map((item) => {
+          {actions
+            .filter((item) => {
+              const q = searchQuery.trim().toLowerCase();
+              if (!q) return true;
+              return (
+                (item.customerName || "").toLowerCase().includes(q) ||
+                (item.phoneNumber || "").toLowerCase().includes(q) ||
+                String(item.powerBankNumber || "").toLowerCase().includes(q) ||
+                (item.description || "").toLowerCase().includes(q)
+              );
+            })
+            .map((item) => {
             const meta = ACTION_BADGE_MAP[item.actionType] || {
               label: item.actionType,
               badgeClass: "bg-slate-800 text-slate-300 border-slate-700",
