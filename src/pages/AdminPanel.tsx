@@ -122,8 +122,10 @@ const AdminPanel: React.FC = () => {
   const [revMonth, setRevMonth] = useState(monthStr);
   const [revenueData, setRevenueData] = useState<any>(null);
   const [inventoryModal, setInventoryModal] = useState<
-    "available" | "rented" | "overdue" | null
+    "available" | "rented" | "overdue" | "locked" | null
   >(null);
+  const [overdueDropdownOpen, setOverdueDropdownOpen] = useState(false);
+  const [unlockConfirmPb, setUnlockConfirmPb] = useState<number | null>(null);
 
   // Staff
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
@@ -378,20 +380,31 @@ const AdminPanel: React.FC = () => {
 
       <main className="mx-auto max-w-6xl p-4 sm:p-8">
         {revenueData?.overdueTwoDaysPlus?.length > 0 && (
-          <div className="mb-4 rounded-xl border border-red-500/40 bg-red-950/40 p-4 text-sm text-red-200">
-            <p className="font-bold text-red-300">
-              ⚠️ Expired 2+ Days Alert ({revenueData.overdueTwoDaysPlus.length})
-            </p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {revenueData.overdueTwoDaysPlus.map((c: any) => (
-                <span
-                  key={`${c.powerBankNumber}-${c.customerName}`}
-                  className="rounded-lg border border-red-500/30 bg-red-900/40 px-2.5 py-1 text-xs font-semibold text-red-100"
-                >
-                  {c.customerName} (#{c.powerBankNumber} • {c.overdueDays}d)
-                </span>
-              ))}
-            </div>
+          <div className="mb-4 rounded-xl border border-red-500/40 bg-red-950/40 text-sm text-red-200">
+            <button
+              type="button"
+              onClick={() => setOverdueDropdownOpen((p) => !p)}
+              className="flex w-full items-center justify-between p-4 text-left font-bold text-red-300"
+            >
+              <span>
+                ⚠️ Expired 2+ Days Alert ({revenueData.overdueTwoDaysPlus.length})
+              </span>
+              <span className="text-xs">
+                {overdueDropdownOpen ? "▲ Hide" : "▼ View"}
+              </span>
+            </button>
+            {overdueDropdownOpen && (
+              <div className="flex flex-wrap gap-2 border-t border-red-500/20 p-4 pt-3">
+                {revenueData.overdueTwoDaysPlus.map((c: any) => (
+                  <span
+                    key={`${c.powerBankNumber}-${c.customerName}`}
+                    className="rounded-lg border border-red-500/30 bg-red-900/40 px-2.5 py-1 text-xs font-semibold text-red-100"
+                  >
+                    {c.customerName} (#{c.powerBankNumber} • {c.overdueDays}d)
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -547,6 +560,20 @@ const AdminPanel: React.FC = () => {
                     Overdue (Tap to view)
                   </p>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => setInventoryModal("locked")}
+                  className="col-span-2 rounded-2xl border border-slate-800 bg-slate-900 p-5 text-left transition hover:border-amber-500/50 hover:bg-slate-800/80"
+                >
+                  <Lock className="h-5 w-5 text-amber-400" />
+                  <p className="mt-3 text-3xl font-black text-amber-400">
+                    {revenueData.inventory.lockedNumbers?.length ?? 0}
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-slate-400">
+                    Locked (Tap to view)
+                  </p>
+                </button>
               </div>
             )}
 
@@ -618,7 +645,9 @@ const AdminPanel: React.FC = () => {
                         ? "Available Power Banks"
                         : inventoryModal === "rented"
                           ? "Currently Rented Power Banks"
-                          : "Overdue Power Banks"}
+                          : inventoryModal === "locked"
+                            ? "Locked Power Banks"
+                            : "Overdue Power Banks"}
                     </h3>
                     <button
                       type="button"
@@ -629,18 +658,24 @@ const AdminPanel: React.FC = () => {
                     </button>
                   </div>
 
-                  {inventoryModal === "available" ? (
+                  {inventoryModal === "available" || inventoryModal === "locked" ? (
                     <div className="flex flex-wrap gap-2">
-                      {(revenueData.inventory.availableNumbers || []).map(
-                        (num: number) => (
-                          <span
-                            key={num}
-                            className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-300"
-                          >
-                            #{num}
-                          </span>
-                        ),
-                      )}
+                      {(
+                        (inventoryModal === "available"
+                          ? revenueData.inventory.availableNumbers
+                          : revenueData.inventory.lockedNumbers) || []
+                      ).map((num: number) => (
+                        <span
+                          key={num}
+                          className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${
+                            inventoryModal === "locked"
+                              ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                          }`}
+                        >
+                          #{num}
+                        </span>
+                      ))}
                     </div>
                   ) : (
                     <div className="divide-y divide-slate-800">
@@ -819,7 +854,7 @@ const AdminPanel: React.FC = () => {
                   settings.lockedPowerBanks.map((pb) => (
                     <button
                       key={pb}
-                      onClick={() => handleToggleLockPB(Number(pb))}
+                      onClick={() => setUnlockConfirmPb(Number(pb))}
                       className="flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-bold text-red-300 hover:bg-red-500/20"
                     >
                       <Lock className="h-3 w-3" /> #{pb}
@@ -1244,6 +1279,38 @@ const AdminPanel: React.FC = () => {
         )}
 
       </main>
+
+      {unlockConfirmPb !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-6 text-white">
+            <h3 className="text-base font-bold text-amber-300">
+              Unlock Power Bank #{unlockConfirmPb}?
+            </h3>
+            <p className="text-xs text-slate-300">
+              Are you sure you want to unlock Power Bank #{unlockConfirmPb}?
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setUnlockConfirmPb(null)}
+                className="flex-1 rounded-lg bg-slate-700 py-2 text-xs font-bold text-slate-200 hover:bg-slate-600"
+              >
+                No
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleToggleLockPB(unlockConfirmPb);
+                  setUnlockConfirmPb(null);
+                }}
+                className="flex-1 rounded-lg bg-emerald-600 py-2 text-xs font-bold text-white hover:bg-emerald-500"
+              >
+                Yes, Unlock
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
